@@ -143,6 +143,25 @@ nonisolated struct SquadTuple: Equatable, Hashable, Sendable {
     func contains(_ id: BonkerId) -> Bool { ids.contains(id) }
 }
 
+nonisolated extension SquadTuple: Codable {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let ids = try container.decode([BonkerId].self)
+        guard ids.count == 4 else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "SquadTuple requires exactly 4 Bonkers"
+            )
+        }
+        self.ids = ids
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(ids)
+    }
+}
+
 nonisolated extension SquadTuple: ExpressibleByArrayLiteral {
     init(arrayLiteral elements: BonkerId...) {
         self.init(elements)
