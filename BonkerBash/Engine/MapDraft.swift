@@ -12,10 +12,9 @@ nonisolated enum MapDraft {
         var rng = SeededRng(seed: "draft:\(matchSeed)")
         var blueRng = rng.fork("blue")
         var redRng = rng.fork("red")
-        var pickRng = rng.fork("opponent-pick")
         let blueOptions = generateThreeSideOptions(matchSeed: matchSeed, side: .blue, rng: &blueRng)
         let redOptions = generateThreeSideOptions(matchSeed: matchSeed, side: .red, rng: &redRng)
-        let opponentPickedRedIndex = pickRng.int(0, 2)
+        let opponentPickedRedIndex = MapDraftAi.chooseOpponentRedIndex(matchSeed: matchSeed, redOptions: redOptions)
         return MapDraftState(
             matchSeed: matchSeed,
             phase: .selecting,
