@@ -28,10 +28,20 @@ struct MatchContainerView: View {
             _ = store.applyMatchSummaryIfPresent(flow.match)
         }
         .onAppear {
+            syncMusic()
             if flow.phase == .matchSummary {
                 _ = store.applyMatchSummaryIfPresent(flow.match)
             }
-            if ProcessInfo.processInfo.arguments.contains("-bbEscalationSmoke") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-bbFullMatchSmoke") {
+                Task { @MainActor in
+                    try? flow.runFullMatchForHarness()
+                }
+            } else if args.contains("-bbCombatSmoke") {
+                Task { @MainActor in
+                    try? flow.runHarnessThroughDeploy(bluePick: 0)
+                }
+            } else if args.contains("-bbEscalationSmoke") {
                 Task { @MainActor in
                     try? flow.runHarnessThroughDeploy(bluePick: 0)
                     flow.runCombatToCompletionForHarness()
@@ -39,6 +49,21 @@ struct MatchContainerView: View {
                 }
             }
         }
+        .onChange(of: flow.phase) { _, _ in
+            syncMusic()
+        }
+        .onDisappear {
+            GameAudio.shared.setStage(.menu)
+        }
+    }
+
+    private func syncMusic() {
+        let stage = MatchMusic.stage(
+            phase: flow.phase,
+            roundWinner: flow.match?.lastOutcome?.winner,
+            matchWinner: flow.match?.rewards?.winner
+        )
+        GameAudio.shared.setStage(stage)
     }
 
     @ViewBuilder

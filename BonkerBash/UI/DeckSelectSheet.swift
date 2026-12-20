@@ -43,6 +43,7 @@ struct DeckSelectSheet: View {
                 Spacer(minLength: 8)
 
                 Button {
+                    GameAudio.shared.play(.confirm)
                     flow.confirmDeck()
                 } label: {
                     Text(flow.readyDeck == nil ? "PICK \(flow.remainingDeckPicks) MORE" : "LOCK DECK")
@@ -125,8 +126,11 @@ struct MatchChromeButtonStyle: ButtonStyle {
         configuration.label
             .font(.bbDisplay(14))
             .foregroundStyle(Color.bbText)
-            .padding(.horizontal, 14)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 12)
             .frame(minHeight: BBMetrics.minTouch)
+            .fixedSize(horizontal: true, vertical: false)
             .background(Color.bbNavy.opacity(configuration.isPressed ? 0.7 : 0.88))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(

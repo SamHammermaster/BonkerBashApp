@@ -51,11 +51,15 @@ struct HomeView: View {
         .sheet(isPresented: $showSparks) {
             SparksSheet(profile: profile, onClose: { showSparks = false })
         }
+        .onAppear {
+            GameAudio.shared.setStage(.menu)
+        }
     }
 
     private var topHud: some View {
         HStack(alignment: .center, spacing: 8) {
             Button {
+                GameAudio.shared.play(.pop)
                 showSettings = true
             } label: {
                 HStack(spacing: 8) {
@@ -82,6 +86,7 @@ struct HomeView: View {
                 .accessibilityLabel("Trophies \(profile.trophies)")
 
             Button {
+                GameAudio.shared.play(.pop)
                 showSparks = true
             } label: {
                 HomeStatPill(icon: "sparkle", value: "\(profile.sparks)", tint: .bbBlueHi)
@@ -91,11 +96,13 @@ struct HomeView: View {
             .accessibilityLabel("Sparks \(profile.sparks)")
 
             HomeIconButton(systemName: "questionmark", label: "How to Play") {
+                GameAudio.shared.play(.pop)
                 showHowToPlay = true
             }
             .accessibilityIdentifier("infoButton")
 
             HomeIconButton(systemName: "gearshape.fill", label: "Settings") {
+                GameAudio.shared.play(.pop)
                 showSettings = true
             }
             .accessibilityIdentifier("settingsButton")
@@ -156,6 +163,7 @@ struct HomeView: View {
                 .font(.bbDisplay(13))
                 .foregroundStyle(Color.bbText)
             Button {
+                GameAudio.shared.play(.pop)
                 showDeck = true
             } label: {
                 HStack(spacing: 12) {

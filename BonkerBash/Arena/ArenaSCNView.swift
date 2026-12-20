@@ -133,7 +133,17 @@ final class ArenaDioramaHostView: UIView {
     }
 
     @objc private func confirmTapped() {
-        _ = board?.confirmDraft()
+        let redBefore = board.map { Deployment.squads(for: .red, state: $0.deployment).count } ?? 0
+        let confirmed = board?.confirmDraft() ?? false
+        if confirmed {
+            GameAudio.shared.play(.squadDrop)
+            GameAudio.shared.play(.confirm)
+            GameHaptics.light()
+            let redAfter = board.map { Deployment.squads(for: .red, state: $0.deployment).count } ?? 0
+            if redAfter > redBefore {
+                GameAudio.shared.play(.enemyDeploy)
+            }
+        }
         redraw()
     }
 

@@ -14,6 +14,7 @@ struct CombatHudView: View {
                 Spacer(minLength: 4)
 
                 scoreboard
+                    .layoutPriority(1)
 
                 Spacer(minLength: 4)
 
@@ -50,22 +51,30 @@ struct CombatHudView: View {
             Text("\(flow.blueAlive)")
                 .font(.bbDisplay(14))
                 .foregroundStyle(Color.bbBlueHi)
+                .fixedSize()
+                .accessibilityIdentifier("combatBlueAlive")
             winPips(count: flow.match?.blueWins ?? 0, color: .bbBlueHi)
             VStack(spacing: 1) {
                 Text("R\(flow.match?.round ?? 1)/\(MatchFsm.maxRounds)")
                     .font(.bbDisplay(12))
                     .foregroundStyle(Color.bbText)
+                    .fixedSize()
+                    .accessibilityIdentifier("combatRoundLabel")
                 Text("\(flow.combatRemainingSec)s")
                     .font(.bbUI(11, weight: .bold))
                     .foregroundStyle(Color.bbGoldHi)
+                    .fixedSize()
             }
             winPips(count: flow.match?.redWins ?? 0, color: .bbRedHi)
             Text("\(flow.redAlive)")
                 .font(.bbDisplay(14))
                 .foregroundStyle(Color.bbRedHi)
+                .fixedSize()
+                .accessibilityIdentifier("combatRedAlive")
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .frame(minHeight: BBMetrics.minTouch)
+        .fixedSize(horizontal: true, vertical: false)
         .background(Color.bbNavy.opacity(0.9))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
