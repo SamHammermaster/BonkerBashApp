@@ -5,7 +5,7 @@ nonisolated enum ArenaPlayPhase: Equatable {
     case combat
 }
 
-/// Local Round 1 board used by the SpriteKit arena until the match HUD owns deploy flow.
+/// Local Round 1 board used by the SceneKit diorama until the match HUD owns deploy flow.
 nonisolated final class ArenaBoardModel {
     private(set) var matchSeed: String
     private(set) var deployment: Round1DeploymentState

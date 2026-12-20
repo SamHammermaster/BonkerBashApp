@@ -1,0 +1,101 @@
+import CoreGraphics
+import Foundation
+
+nonisolated struct ArenaScreenPoint: Equatable, Sendable {
+    var x: CGFloat
+    var y: CGFloat
+}
+
+/// General's Diorama projection, matching web `src/scene/arenaProjection.ts`.
+/// Screen Y grows downward (UIKit). Row 0 is the far/Red edge; higher rows sit closer to Blue.
+nonisolated struct ArenaProjection: Equatable, Sendable {
+    var totalCols: Int
+    var rows: Int
+    var viewWidth: CGFloat
+    var viewHeight: CGFloat
+    var boardTop: CGFloat
+    var boardHeight: CGFloat
+    var baseWidth: CGFloat
+    var topScale: CGFloat
+    var elevUnit: CGFloat
+
+    /// Camera pitch from horizontal, in the required 45–55° General's Diorama band.
+    static let cameraPitchDegrees: CGFloat = 47
+
+    static func fitting(
+        viewSize: CGSize,
+        columns: Int = MapConstants.mapWidth,
+        rows: Int = MapConstants.stitchedHeight
+    ) -> ArenaProjection {
+        let viewWidth = max(1, viewSize.width)
+        let viewHeight = max(1, viewSize.height)
+        let compact = viewWidth < 700
+
+        let maxBaseWidth = viewWidth * (compact ? 0.92 : 0.86)
+        let idealTileW = (viewHeight * (compact ? 0.42 : 0.5)) / CGFloat(rows)
+        let desiredWidth = (CGFloat(columns) + 1.2) * idealTileW * (compact ? 1.18 : 1.2)
+        let baseWidth = min(
+            maxBaseWidth,
+            max(viewWidth * 0.70, desiredWidth)
+        )
+
+        let boardHeight = min(
+            viewHeight * (compact ? 0.64 : 0.54),
+            (baseWidth / CGFloat(max(columns, 6))) * CGFloat(rows) * 0.92
+        )
+        let boardTop = (viewHeight - boardHeight) * (compact ? 0.20 : 0.35)
+        let elevUnit = min(compact ? 16 : 24, (baseWidth / (CGFloat(columns) + 1.1)) * 0.42)
+
+        return ArenaProjection(
+            totalCols: columns,
+            rows: rows,
+            viewWidth: viewWidth,
+            viewHeight: viewHeight,
+            boardTop: boardTop,
+            boardHeight: boardHeight,
+            baseWidth: baseWidth,
+            topScale: 0.82,
+            elevUnit: elevUnit
+        )
+    }
+
+    func project(col: Double, row: Double, elev: Double = 0) -> ArenaScreenPoint {
+        let v = row / Double(rows)
+        let scale = Double(topScale) + (1 - Double(topScale)) * v
+        let wAtV = Double(baseWidth) * scale
+        let cx = Double(viewWidth) * 0.5
+        let u = col / Double(totalCols) - 0.5
+        let x = cx + u * wAtV
+        let yNorm = 0.91 * v + 0.09 * v * v
+        let y = Double(boardTop) + Double(boardHeight) * yNorm - elev * Double(elevUnit) * scale
+        return ArenaScreenPoint(x: CGFloat(x), y: CGFloat(y))
+    }
+
+    func perspectiveScale(atRow row: Double) -> CGFloat {
+        let v = max(0, min(1, row / Double(rows)))
+        return topScale + (1 - topScale) * CGFloat(v)
+    }
+
+    func unproject(screenX: CGFloat, screenY: CGFloat) -> ArenaPoint {
+        let raw = unprojectUnclamped(screenX: screenX, screenY: screenY)
+        return ArenaPoint(
+            col: max(0.05, min(Double(totalCols) - 0.05, raw.col)),
+            row: max(0.05, min(Double(rows) - 0.05, raw.row))
+        )
+    }
+
+    func unprojectUnclamped(screenX: CGFloat, screenY: CGFloat) -> ArenaPoint {
+        let yNormRaw = (screenY - boardTop) / boardHeight
+        let yNorm = max(-0.08, min(1.08, yNormRaw))
+        let disc = max(0, 0.91 * 0.91 + 4 * 0.09 * Double(yNorm))
+        let v = max(0, min(1, (-0.91 + sqrt(disc)) / (2 * 0.09)))
+        let scale = Double(topScale) + (1 - Double(topScale)) * v
+        let wAtV = Double(baseWidth) * scale
+        let cx = Double(viewWidth) * 0.5
+        let u = (Double(screenX) - cx) / max(wAtV, 0.0001)
+        return ArenaPoint(
+            col: (u + 0.5) * Double(totalCols),
+            row: v * Double(rows)
+        )
+    }
+}
