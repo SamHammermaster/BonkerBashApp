@@ -15,6 +15,14 @@ final class BonkerBashUITests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         play.tap()
 
+        let lockDeck = app.buttons["lockDeckButton"]
+        XCTAssertTrue(lockDeck.waitForExistence(timeout: 5))
+        lockDeck.tap()
+
+        let lockArena = app.buttons["lockArenaButton"]
+        XCTAssertTrue(lockArena.waitForExistence(timeout: 5))
+        lockArena.tap()
+
         let home = app.buttons["matchHomeButton"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()

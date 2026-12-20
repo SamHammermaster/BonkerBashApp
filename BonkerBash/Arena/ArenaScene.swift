@@ -2,13 +2,35 @@ import SpriteKit
 import UIKit
 
 final class ArenaScene: SKScene {
-    private let board = ArenaBoardModel()
+    private var board = ArenaBoardModel()
+    private var combatSim: CombatSimState?
+    private var interpolationAlpha: Double = 1
+    private var combatActive = false
     private var layout = ArenaLayout.fitting(sceneSize: CGSize(width: 390, height: 844))
     private let world = SKNode()
     private let hud = SKNode()
     private var dragStart: CGPoint?
     private var isDraggingPath = false
     private let tapSlop: CGFloat = 12
+
+    func attach(board: ArenaBoardModel) {
+        self.board = board
+        board.onChange = { [weak self] in
+            self?.redraw()
+        }
+        if view != nil {
+            redraw()
+        }
+    }
+
+    func syncCombat(sim: CombatSimState?, alpha: Double, active: Bool) {
+        combatSim = sim
+        interpolationAlpha = alpha
+        combatActive = active
+        if view != nil {
+            redraw()
+        }
+    }
 
     override func didMove(to view: SKView) {
         backgroundColor = ArenaPalette.waterDeep
@@ -28,7 +50,7 @@ final class ArenaScene: SKScene {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first else { return }
+        guard !combatActive, let touch = touches.first else { return }
         refreshLayout()
         let point = touch.location(in: self)
         dragStart = point
@@ -36,7 +58,7 @@ final class ArenaScene: SKScene {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first, let start = dragStart else { return }
+        guard !combatActive, let touch = touches.first, let start = dragStart else { return }
         refreshLayout()
         let point = touch.location(in: self)
         if !isDraggingPath, hypot(point.x - start.x, point.y - start.y) >= tapSlop {
@@ -51,7 +73,7 @@ final class ArenaScene: SKScene {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first else { return }
+        guard !combatActive, let touch = touches.first else { return }
         refreshLayout()
         let point = touch.location(in: self)
         defer {
@@ -97,10 +119,16 @@ final class ArenaScene: SKScene {
         drawIsland()
         drawTiles()
         drawSeam()
-        drawDeployRings()
-        drawPaths()
-        drawSquads()
-        drawHud()
+        if combatActive {
+            drawPaths()
+            drawCombatUnits()
+            drawProjectiles()
+        } else {
+            drawDeployRings()
+            drawPaths()
+            drawSquads()
+            drawHud()
+        }
     }
 
     private func drawBackdrop() {
@@ -306,7 +334,7 @@ final class ArenaScene: SKScene {
         stroke.zPosition = 8
         world.addChild(stroke)
 
-        if board.playPhase != .combat {
+        if !combatActive && board.playPhase != .combat {
             for waypoint in squad.waypoints.dropFirst().dropLast() {
                 let bead = SKShapeNode(circleOfRadius: 4.4)
                 bead.position = layout.scenePoint(waypoint)
@@ -388,6 +416,70 @@ final class ArenaScene: SKScene {
         count.position = CGPoint(x: center.x + radius * 0.72, y: center.y - radius * 0.72)
         count.zPosition = 13
         world.addChild(count)
+    }
+
+    private func drawCombatUnits() {
+        guard let sim = combatSim else { return }
+        let alpha = interpolationAlpha
+        for unit in sim.units {
+            let x = unit.prevX + (unit.x - unit.prevX) * alpha
+            let y = unit.prevY + (unit.y - unit.prevY) * alpha
+            let center = layout.scenePoint(col: x, row: y)
+            let radius = layout.tileSize * 0.28 * CGFloat(unit.visualScale)
+            let fade = unit.alive ? 1 : max(0, 1 - CGFloat(unit.koTimer / 0.62))
+            if fade <= 0.02 { continue }
+
+            let ring = SKShapeNode(circleOfRadius: radius)
+            ring.position = center
+            ring.fillColor = ArenaPalette.teamRing(unit.side).withAlphaComponent(0.28)
+            ring.strokeColor = ArenaPalette.teamRing(unit.side)
+            ring.lineWidth = 2.4
+            ring.alpha = fade
+            ring.zPosition = 10
+            world.addChild(ring)
+
+            let tokenName = unit.bonkerId.rawValue.capitalized
+            if let texture = ArenaAssets.texture(named: tokenName) ?? ArenaAssets.texture(named: unit.bonkerId.rawValue) {
+                let sprite = SKSpriteNode(texture: texture)
+                let side = radius * 1.85
+                sprite.size = CGSize(width: side, height: side)
+                sprite.position = center
+                sprite.alpha = fade
+                sprite.zPosition = 11
+                world.addChild(sprite)
+            }
+
+            let hpWidth = radius * 2.1
+            let hpBack = SKShapeNode(rectOf: CGSize(width: hpWidth, height: 4), cornerRadius: 1.5)
+            hpBack.position = CGPoint(x: center.x, y: center.y + radius + 6)
+            hpBack.fillColor = ArenaPalette.ink.withAlphaComponent(0.7)
+            hpBack.strokeColor = .clear
+            hpBack.alpha = fade
+            hpBack.zPosition = 12
+            world.addChild(hpBack)
+
+            let pct = unit.maxHp > 0 ? max(0, min(1, unit.hp / unit.maxHp)) : 0
+            let hpFill = SKShapeNode(rectOf: CGSize(width: max(1, hpWidth * CGFloat(pct)), height: 3), cornerRadius: 1)
+            hpFill.position = CGPoint(x: center.x - hpWidth * CGFloat(1 - pct) / 2, y: center.y + radius + 6)
+            hpFill.fillColor = unit.side == .blue ? ArenaPalette.bluePath : ArenaPalette.redPath
+            hpFill.strokeColor = .clear
+            hpFill.alpha = fade
+            hpFill.zPosition = 13
+            world.addChild(hpFill)
+        }
+    }
+
+    private func drawProjectiles() {
+        guard let sim = combatSim else { return }
+        for shot in sim.projectiles {
+            let node = SKShapeNode(circleOfRadius: max(3, layout.tileSize * 0.08))
+            node.position = layout.scenePoint(col: shot.x, row: shot.y)
+            node.fillColor = ArenaPalette.goldHi
+            node.strokeColor = ArenaPalette.ink
+            node.lineWidth = 1
+            node.zPosition = 14
+            world.addChild(node)
+        }
     }
 
     private func drawHud() {

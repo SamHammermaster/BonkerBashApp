@@ -2,34 +2,64 @@ import SwiftUI
 
 struct MatchContainerView: View {
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var flow = PlayNowFlow()
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            ArenaSKView()
-                .ignoresSafeArea()
+        ZStack {
+            Color.bbNavyDeep.ignoresSafeArea()
 
-            Button {
-                dismiss()
-            } label: {
-                Text("HOME")
-                    .font(.bbDisplay(14))
-                    .foregroundStyle(Color.bbText)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: BBMetrics.minTouch)
-                    .background(Color.bbNavy.opacity(0.88))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color.bbEspressoInk, lineWidth: 2)
-                    )
+            if flow.board != nil {
+                ArenaSKView(flow: flow)
+                    .ignoresSafeArea()
             }
-            .buttonStyle(.plain)
-            .padding(.leading, BBMetrics.screenPadding)
-            .safeAreaPadding(.top, 8)
-            .accessibilityIdentifier("matchHomeButton")
+
+            overlay
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+    }
+
+    @ViewBuilder
+    private var overlay: some View {
+        switch flow.phase {
+        case .deck:
+            DeckSelectSheet(flow: flow, onBackHome: { dismiss() })
+        case .mapDraft:
+            MapDraftSheet(flow: flow, onBackHome: { dismiss() })
+        case .deploying:
+            deployingChrome
+        case .versusHandoff:
+            VersusHandoffView(
+                kicker: flow.versusKicker,
+                blue: flow.match?.squads.filter { $0.side == .blue } ?? [],
+                red: flow.match?.squads.filter { $0.side == .red } ?? []
+            )
+        case .combat:
+            VStack {
+                CombatHudView(flow: flow, onBackHome: { dismiss() })
+                Spacer()
+            }
+        case .roundResult:
+            RoundResultSheet(flow: flow)
+        case .escalationPlaceholder:
+            EscalationPlaceholderSheet(flow: flow)
+        case .matchSummary:
+            MatchSummarySheet(flow: flow, onBackHome: { dismiss() })
+        }
+    }
+
+    private var deployingChrome: some View {
+        VStack {
+            HStack {
+                Button("HOME") { dismiss() }
+                    .buttonStyle(MatchChromeButtonStyle())
+                    .accessibilityIdentifier("matchHomeButton")
+                Spacer()
+            }
+            .padding(.leading, BBMetrics.screenPadding)
+            .safeAreaPadding(.top, 8)
+            Spacer()
+        }
     }
 }
 
