@@ -76,6 +76,17 @@ nonisolated final class ArenaBoardModel {
         self.selectedBonkerId = Self.nextBlueBonker(in: self.deployment)
     }
 
+    init(matchSeed: String, arena: StitchedArena, blueDeck: SquadTuple, redDeck: SquadTuple? = nil) {
+        self.matchSeed = matchSeed
+        self.deployment = Deployment.createRound1(
+            arena: arena,
+            matchSeed: matchSeed,
+            blueDeck: blueDeck,
+            redDeck: redDeck
+        )
+        self.selectedBonkerId = Self.nextBlueBonker(in: self.deployment)
+    }
+
     func tapDeployZone(_ zone: GridCoord) {
         guard isBlueTurn else { return }
         guard availableBlueZones.contains(where: { $0.col == zone.col && $0.row == zone.row }) else { return }
