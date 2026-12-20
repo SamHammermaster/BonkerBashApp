@@ -29,4 +29,51 @@ final class BonkerBashUITests: XCTestCase {
 
         XCTAssertTrue(play.waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testDioramaArenaShowsTiltedIslandAndSquads() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let play = app.buttons["playNowButton"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+
+        let lockDeck = app.buttons["lockDeckButton"]
+        XCTAssertTrue(lockDeck.waitForExistence(timeout: 5))
+        lockDeck.tap()
+
+        let lockArena = app.buttons["lockArenaButton"]
+        XCTAssertTrue(lockArena.waitForExistence(timeout: 5))
+        lockArena.tap()
+
+        let hint = app.staticTexts["TAP A RING  ·  SQUAD 1 OF 3"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 6))
+        attachScreenshot(named: "diorama-open", app: app)
+
+        let confirm = app.buttons["confirmDeployButton"]
+        let preferredTiles = ["tile-4-14", "tile-1-14", "tile-7-14", "tile-4-13", "tile-1-13"]
+        for name in preferredTiles {
+            let tile = app.otherElements[name]
+            if tile.waitForExistence(timeout: 1) {
+                tile.tap()
+                if confirm.waitForExistence(timeout: 1.5) { break }
+            }
+        }
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2), "Expected a Blue deploy ring tap to open CONFIRM")
+        attachScreenshot(named: "diorama-squad-path", app: app)
+        confirm.tap()
+        sleep(1)
+        attachScreenshot(named: "diorama-confirmed", app: app)
+    }
+
+    @MainActor
+    private func attachScreenshot(named name: String, app: XCUIApplication) {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        _ = app
+    }
 }

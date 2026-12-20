@@ -15,7 +15,7 @@ struct MatchContainerView: View {
             Color.bbNavyDeep.ignoresSafeArea()
 
             if flow.board != nil {
-                ArenaSKView(flow: flow)
+                ArenaSCNView(flow: flow)
                     .ignoresSafeArea()
             }
 

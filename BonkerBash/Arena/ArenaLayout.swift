@@ -1,15 +1,27 @@
 import CoreGraphics
 import Foundation
 
-/// Portrait 9×16 board mapping. Row 0 is the top of the screen (Red); row 15 is the bottom (Blue).
+/// Portrait 9×16 board mapping using the General's Diorama projection.
+/// Row 0 is the far/top of the screen (Red); row 15 is the near/bottom (Blue).
+/// Screen Y grows downward.
 nonisolated struct ArenaLayout: Equatable, Sendable {
-    var tileSize: CGFloat
-    var origin: CGPoint
+    var projection: ArenaProjection
     var columns: Int
     var rows: Int
 
+    var tileSize: CGFloat {
+        projection.baseWidth / CGFloat(max(columns, 1))
+    }
+
+    var origin: CGPoint {
+        CGPoint(
+            x: (projection.viewWidth - projection.baseWidth) / 2,
+            y: projection.boardTop
+        )
+    }
+
     var boardSize: CGSize {
-        CGSize(width: CGFloat(columns) * tileSize, height: CGFloat(rows) * tileSize)
+        CGSize(width: projection.baseWidth, height: projection.boardHeight)
     }
 
     var boardRect: CGRect {
@@ -24,24 +36,15 @@ nonisolated struct ArenaLayout: Equatable, Sendable {
         bottomInset: CGFloat = 108,
         sideInset: CGFloat = 18
     ) -> ArenaLayout {
-        let usableWidth = max(1, sceneSize.width - sideInset * 2)
-        let usableHeight = max(1, sceneSize.height - topInset - bottomInset)
-        let tile = min(usableWidth / CGFloat(columns), usableHeight / CGFloat(rows))
-        let boardWidth = tile * CGFloat(columns)
-        let boardHeight = tile * CGFloat(rows)
-        let origin = CGPoint(
-            x: (sceneSize.width - boardWidth) / 2,
-            y: bottomInset + (usableHeight - boardHeight) / 2
-        )
-        return ArenaLayout(tileSize: tile, origin: origin, columns: columns, rows: rows)
+        _ = (topInset, bottomInset, sideInset)
+        let projection = ArenaProjection.fitting(viewSize: sceneSize, columns: columns, rows: rows)
+        return ArenaLayout(projection: projection, columns: columns, rows: rows)
     }
 
     /// Scene point for a continuous arena coordinate. `(col, row)` uses engine space.
     func scenePoint(col: Double, row: Double) -> CGPoint {
-        CGPoint(
-            x: origin.x + CGFloat(col) * tileSize,
-            y: origin.y + CGFloat(Double(rows) - row) * tileSize
-        )
+        let point = projection.project(col: col, row: row)
+        return CGPoint(x: point.x, y: point.y)
     }
 
     func scenePoint(_ point: ArenaPoint) -> CGPoint {
@@ -53,24 +56,23 @@ nonisolated struct ArenaLayout: Equatable, Sendable {
     }
 
     func tileRect(col: Int, row: Int) -> CGRect {
-        let topLeft = scenePoint(col: Double(col), row: Double(row))
-        return CGRect(
-            x: topLeft.x,
-            y: topLeft.y - tileSize,
-            width: tileSize,
-            height: tileSize
-        )
+        let tl = scenePoint(col: Double(col), row: Double(row))
+        let tr = scenePoint(col: Double(col + 1), row: Double(row))
+        let br = scenePoint(col: Double(col + 1), row: Double(row + 1))
+        let bl = scenePoint(col: Double(col), row: Double(row + 1))
+        let minX = min(tl.x, tr.x, br.x, bl.x)
+        let maxX = max(tl.x, tr.x, br.x, bl.x)
+        let minY = min(tl.y, tr.y, br.y, bl.y)
+        let maxY = max(tl.y, tr.y, br.y, bl.y)
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     func arenaPoint(from scenePoint: CGPoint) -> ArenaPoint {
-        ArenaPoint(
-            col: Double((scenePoint.x - origin.x) / tileSize),
-            row: Double(rows) - Double((scenePoint.y - origin.y) / tileSize)
-        )
+        projection.unproject(screenX: scenePoint.x, screenY: scenePoint.y)
     }
 
     func gridCoord(from scenePoint: CGPoint) -> GridCoord? {
-        let point = arenaPoint(from: scenePoint)
+        let point = projection.unprojectUnclamped(screenX: scenePoint.x, screenY: scenePoint.y)
         let col = Int(floor(point.col))
         let row = Int(floor(point.row))
         guard col >= 0, col < columns, row >= 0, row < rows else { return nil }
@@ -86,7 +88,8 @@ nonisolated struct ArenaLayout: Equatable, Sendable {
         for zone in zones {
             let center = tileCenter(zone)
             let distance = hypot(center.x - scenePoint.x, center.y - scenePoint.y)
-            if distance <= tileSize * (0.55 + slop) {
+            let radius = tileSize * projection.perspectiveScale(atRow: Double(zone.row) + 0.5) * (0.55 + slop)
+            if distance <= radius {
                 if best == nil || distance < best!.1 {
                     best = (zone, distance)
                 }
