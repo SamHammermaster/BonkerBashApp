@@ -27,12 +27,12 @@ If that simulator runtime is older than the deployment target, pick an installed
 
 | Folder | Role |
 |---|---|
-| `BonkerBash/App/` | SwiftUI `@main` lifecycle and root navigation |
-| `BonkerBash/UI/` | Stub Home and match container |
+| `BonkerBash/Data/` | Roster, combat data, guest profile, realm ladder |
+| `BonkerBash/UI/` | Vertical Home, deck/dossier/settings sheets, match container |
+| `BonkerBash/App/` | SwiftUI lifecycle, root navigation, UserDefaults guest profile |
 | `BonkerBash/Arena/` | `SKView` host and empty arena scene |
 | `BonkerBash/Resources/` | Web PNGs, Archivo Black, Rubik |
 | `BonkerBash/Engine/` | Rules engine from `main` |
-| `BonkerBash/Data/` | Roster and combat data from `main` |
 | `BonkerBash/Audio/` | Placeholder — audio workstream |
 
 The app is portrait-only on iPhone and iPad.

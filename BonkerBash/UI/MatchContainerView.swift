@@ -1,8 +1,14 @@
 import SwiftUI
 
 struct MatchContainerView: View {
+    @ObservedObject var store: GuestProfileStore
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var flow = PlayNowFlow()
+    @StateObject private var flow: PlayNowFlow
+
+    init(store: GuestProfileStore) {
+        self.store = store
+        _flow = StateObject(wrappedValue: PlayNowFlow(initialDeck: store.profile.squad.ids))
+    }
 
     var body: some View {
         ZStack {
@@ -17,6 +23,15 @@ struct MatchContainerView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+        .onChange(of: flow.phase) { _, phase in
+            guard phase == .matchSummary else { return }
+            _ = store.applyMatchSummaryIfPresent(flow.match)
+        }
+        .onAppear {
+            if flow.phase == .matchSummary {
+                _ = store.applyMatchSummaryIfPresent(flow.match)
+            }
+        }
     }
 
     @ViewBuilder
@@ -44,7 +59,10 @@ struct MatchContainerView: View {
         case .escalationPlaceholder:
             EscalationPlaceholderSheet(flow: flow)
         case .matchSummary:
-            MatchSummarySheet(flow: flow, onBackHome: { dismiss() })
+            MatchSummarySheet(flow: flow, onBackHome: {
+                _ = store.applyMatchSummaryIfPresent(flow.match)
+                dismiss()
+            })
         }
     }
 
@@ -64,5 +82,5 @@ struct MatchContainerView: View {
 }
 
 #Preview {
-    MatchContainerView()
+    MatchContainerView(store: GuestProfileStore(defaults: UserDefaults(suiteName: "preview.match")!))
 }

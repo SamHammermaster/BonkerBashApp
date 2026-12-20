@@ -42,6 +42,15 @@ extension Color {
     static let bbSkyTop = Color(bbHex: 0x5CC3FF)
     static let bbTurfTop = Color(bbHex: 0x4EE034)
 
+    /// Home sky from the v1 mock, kept inside the storybook purple/gold set.
+    static let bbHomeSkyHi = Color(bbHex: 0xC9A6FF)
+    static let bbHomeSky = Color(bbHex: 0x8B62E8)
+    static let bbHomeSkyDeep = Color(bbHex: 0x5B3BB5)
+    static let bbHomePanel = Color(bbHex: 0x6A45C4)
+    static let bbHomePill = Color(bbHex: 0x3D2478)
+    static let bbParchment = Color(bbHex: 0xFFF4DC)
+    static let bbParchmentDeep = Color(bbHex: 0xF0D7A8)
+
     init(bbHex: UInt32, alpha: Double = 1) {
         self.init(
             .sRGB,
@@ -68,4 +77,13 @@ enum BBMetrics {
     static let cardRadius: CGFloat = 16
     static let controlRadius: CGFloat = 12
     static let screenPadding: CGFloat = 16
+}
+
+extension Color {
+    init(bbHexString: String) {
+        let cleaned = bbHexString.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var value: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&value)
+        self.init(bbHex: UInt32(value))
+    }
 }
