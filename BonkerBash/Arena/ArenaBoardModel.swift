@@ -1,12 +1,12 @@
 import Foundation
 
-enum ArenaPlayPhase: Equatable {
+nonisolated enum ArenaPlayPhase: Equatable {
     case deploying
     case combat
 }
 
 /// Local Round 1 board used by the SpriteKit arena until the match HUD owns deploy flow.
-final class ArenaBoardModel {
+nonisolated final class ArenaBoardModel {
     private(set) var matchSeed: String
     private(set) var deployment: Round1DeploymentState
     private(set) var draftZone: GridCoord?
@@ -88,7 +88,8 @@ final class ArenaBoardModel {
     func beginPathDrag(at point: ArenaPoint) {
         guard isBlueTurn, draftZone != nil else { return }
         let origin = PathSmoothing.tileCenter(draftZone!)
-        liveStroke = [origin, point]
+        liveStroke = [origin]
+        appendForwardStrokePoint(point)
         notify()
     }
 
@@ -97,7 +98,7 @@ final class ArenaBoardModel {
         if let last = liveStroke.last, PathSmoothing.dist(last, point) < 0.16 {
             return
         }
-        liveStroke.append(point)
+        appendForwardStrokePoint(point)
         notify()
     }
 
@@ -105,6 +106,9 @@ final class ArenaBoardModel {
         guard isBlueTurn, draftZone != nil else { return }
         if liveStroke.count >= 2, PathSmoothing.computePolylineLength(liveStroke) >= 0.75 {
             draftPath = liveStroke
+            if let preview = draftPreview, preview.routedPath.count < 2 || preview.pathLengthTiles < 0.75 {
+                draftPath = []
+            }
         }
         liveStroke = []
         notify()
@@ -170,6 +174,14 @@ final class ArenaBoardModel {
     private var previewRawPath: [ArenaPoint] {
         if liveStroke.count >= 2 { return liveStroke }
         return draftPath
+    }
+
+    /// Keep path strokes heading toward the enemy half so a backward jitter cannot lock the heading.
+    private func appendForwardStrokePoint(_ point: ArenaPoint) {
+        guard let draftZone else { return }
+        let origin = PathSmoothing.tileCenter(draftZone)
+        if point.row > origin.row + 0.28 { return }
+        liveStroke.append(point)
     }
 
     private func revealAllRed() {

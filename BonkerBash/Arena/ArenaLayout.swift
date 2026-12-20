@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Portrait 9×16 board mapping. Row 0 is the top of the screen (Red); row 15 is the bottom (Blue).
-struct ArenaLayout: Equatable, Sendable {
+nonisolated struct ArenaLayout: Equatable, Sendable {
     var tileSize: CGFloat
     var origin: CGPoint
     var columns: Int
@@ -20,8 +20,8 @@ struct ArenaLayout: Equatable, Sendable {
         sceneSize: CGSize,
         columns: Int = MapConstants.mapWidth,
         rows: Int = MapConstants.stitchedHeight,
-        topInset: CGFloat = 72,
-        bottomInset: CGFloat = 88,
+        topInset: CGFloat = 136,
+        bottomInset: CGFloat = 108,
         sideInset: CGFloat = 18
     ) -> ArenaLayout {
         let usableWidth = max(1, sceneSize.width - sideInset * 2)
@@ -77,12 +77,16 @@ struct ArenaLayout: Equatable, Sendable {
         return GridCoord(col: col, row: row)
     }
 
-    func hitDeployZone(_ scenePoint: CGPoint, zones: [GridCoord], slop: CGFloat = 0.42) -> GridCoord? {
+    func hitDeployZone(_ scenePoint: CGPoint, zones: [GridCoord], slop: CGFloat = 0.7) -> GridCoord? {
+        if let coord = gridCoord(from: scenePoint),
+           let match = zones.first(where: { $0.col == coord.col && $0.row == coord.row }) {
+            return match
+        }
         var best: (GridCoord, CGFloat)?
         for zone in zones {
             let center = tileCenter(zone)
             let distance = hypot(center.x - scenePoint.x, center.y - scenePoint.y)
-            if distance <= tileSize * (0.5 + slop) {
+            if distance <= tileSize * (0.55 + slop) {
                 if best == nil || distance < best!.1 {
                     best = (zone, distance)
                 }

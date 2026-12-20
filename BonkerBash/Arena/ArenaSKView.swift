@@ -12,13 +12,16 @@ struct ArenaSKView: UIViewRepresentable {
         view.backgroundColor = UIColor(red: 22 / 255, green: 78 / 255, blue: 128 / 255, alpha: 1)
         view.isMultipleTouchEnabled = false
 
-        let scene = ArenaScene(size: view.bounds.size == .zero ? CGSize(width: 390, height: 844) : view.bounds.size)
+        let initial = view.bounds.size == .zero ? UIScreen.main.bounds.size : view.bounds.size
+        let scene = ArenaScene(size: initial)
         scene.scaleMode = .resizeFill
         view.presentScene(scene)
+        view.isUserInteractionEnabled = true
         return view
     }
 
     func updateUIView(_ uiView: SKView, context: Context) {
+        uiView.isUserInteractionEnabled = true
         if uiView.bounds.size != .zero {
             uiView.scene?.size = uiView.bounds.size
         }

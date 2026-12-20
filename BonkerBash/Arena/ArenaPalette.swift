@@ -1,7 +1,8 @@
 import SpriteKit
 import UIKit
 
-enum ArenaPalette {
+
+nonisolated enum ArenaPalette {
     static let ink = SKColor(red: 59 / 255, green: 36 / 255, blue: 22 / 255, alpha: 1)
     static let skyTop = SKColor(red: 92 / 255, green: 195 / 255, blue: 1, alpha: 1)
     static let water = SKColor(red: 36 / 255, green: 122 / 255, blue: 184 / 255, alpha: 1)
@@ -67,25 +68,9 @@ enum ArenaPalette {
     }
 }
 
-enum ArenaAssets {
+nonisolated enum ArenaAssets {
     static func image(named name: String) -> UIImage? {
-        if let image = UIImage(named: name) { return image }
-        let candidates = [
-            "Resources/Images/\(name)",
-            "Images/\(name)",
-            name,
-        ]
-        for candidate in candidates {
-            if let url = Bundle.main.url(forResource: candidate, withExtension: "png"),
-               let image = UIImage(contentsOfFile: url.path) {
-                return image
-            }
-            if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: candidate),
-               let image = UIImage(contentsOfFile: url.path) {
-                return image
-            }
-        }
-        return nil
+        BundleImage.uiImage(named: name)
     }
 
     static func texture(named name: String) -> SKTexture? {

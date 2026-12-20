@@ -29,6 +29,7 @@ final class ArenaScene: SKScene {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
+        refreshLayout()
         let point = touch.location(in: self)
         dragStart = point
         isDraggingPath = false
@@ -36,6 +37,7 @@ final class ArenaScene: SKScene {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first, let start = dragStart else { return }
+        refreshLayout()
         let point = touch.location(in: self)
         if !isDraggingPath, hypot(point.x - start.x, point.y - start.y) >= tapSlop {
             if board.draftZone != nil, board.isBlueTurn, layout.boardRect.insetBy(dx: -8, dy: -8).contains(start) {
@@ -50,6 +52,7 @@ final class ArenaScene: SKScene {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
+        refreshLayout()
         let point = touch.location(in: self)
         defer {
             dragStart = nil
@@ -76,9 +79,14 @@ final class ArenaScene: SKScene {
         isDraggingPath = false
     }
 
-    private func relayout() {
+    private func refreshLayout() {
         guard size.width > 1, size.height > 1 else { return }
         layout = ArenaLayout.fitting(sceneSize: size)
+    }
+
+    private func relayout() {
+        refreshLayout()
+        guard size.width > 1, size.height > 1 else { return }
         redraw()
     }
 
@@ -213,7 +221,7 @@ final class ArenaScene: SKScene {
         for zone in zones {
             let key = "\(zone.col),\(zone.row)"
             let center = layout.tileCenter(zone)
-            let radius = layout.tileSize * 0.34
+            let radius = layout.tileSize * 0.40
             let ring = SKShapeNode(circleOfRadius: radius)
             ring.position = center
             ring.fillColor = SKColor.white.withAlphaComponent(0.12)
@@ -255,7 +263,8 @@ final class ArenaScene: SKScene {
     }
 
     private func drawPath(for squad: DeployedSquad, isDraft: Bool, opacity: CGFloat) {
-        let points = squad.routedPath.map { layout.scenePoint($0) }
+        let route = squad.routedPath.count >= 2 ? squad.routedPath : squad.waypoints
+        let points = route.map { layout.scenePoint($0) }
         guard points.count >= 2 else { return }
 
         let cgPath = CGMutablePath()
@@ -387,7 +396,7 @@ final class ArenaScene: SKScene {
         title.fontColor = ArenaPalette.text
         title.horizontalAlignmentMode = .center
         title.verticalAlignmentMode = .center
-        title.position = CGPoint(x: size.width / 2, y: size.height - 36)
+        title.position = CGPoint(x: size.width / 2, y: size.height - 118)
         title.zPosition = 30
         switch board.playPhase {
         case .combat:
@@ -410,7 +419,7 @@ final class ArenaScene: SKScene {
             button.fillColor = ArenaPalette.gold
             button.strokeColor = ArenaPalette.ink
             button.lineWidth = 2.4
-            button.position = CGPoint(x: size.width / 2, y: 40)
+            button.position = CGPoint(x: size.width / 2, y: 54)
             button.zPosition = 30
             hud.addChild(button)
 
@@ -427,7 +436,7 @@ final class ArenaScene: SKScene {
 
     private func confirmButtonContains(_ point: CGPoint) -> Bool {
         guard board.draftZone != nil, board.isBlueTurn else { return false }
-        let rect = CGRect(x: size.width / 2 - 84, y: 16, width: 168, height: 48)
+        let rect = CGRect(x: size.width / 2 - 84, y: 30, width: 168, height: 48)
         return rect.contains(point)
     }
 
