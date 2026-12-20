@@ -1,0 +1,42 @@
+# Bonker Bash for iOS
+
+Native SwiftUI shell for the Bonker Bash vertical port. SpriteKit is reserved for the arena host.
+
+## Requirements
+
+- Xcode 26.3 or later
+- iOS 26.2 simulator or device
+
+## Open and run
+
+```bash
+open BonkerBash.xcodeproj
+```
+
+Select the `BonkerBash` scheme and an iPhone or iPad simulator, then Run.
+
+Command-line build:
+
+```bash
+xcodebuild -scheme BonkerBash -destination 'platform=iOS Simulator,name=iPhone 16' build
+```
+
+If that simulator runtime is older than the deployment target, pick an installed iOS 26 simulator instead.
+
+## Layout
+
+| Folder | Role |
+|---|---|
+| `BonkerBash/App/` | SwiftUI `@main` lifecycle and root navigation |
+| `BonkerBash/UI/` | Stub Home and match container |
+| `BonkerBash/Arena/` | `SKView` host and empty arena scene |
+| `BonkerBash/Resources/` | Web PNGs, Archivo Black, Rubik |
+| `BonkerBash/Engine/` | Rules engine from `main` |
+| `BonkerBash/Data/` | Roster and combat data from `main` |
+| `BonkerBash/Audio/` | Placeholder — audio workstream |
+
+The app is portrait-only on iPhone and iPad.
+
+## Fonts
+
+Archivo Black and Rubik are bundled under `BonkerBash/Resources/Fonts/` with their OFL licenses. See that folder's README if the files need to be restored.
