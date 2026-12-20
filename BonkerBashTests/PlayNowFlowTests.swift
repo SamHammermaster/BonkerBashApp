@@ -48,7 +48,9 @@ final class PlayNowFlowTests: XCTestCase {
         XCTAssertEqual((flow.match?.blueWins ?? 0) + (flow.match?.redWins ?? 0), 1)
 
         flow.continueFromRoundResult()
-        XCTAssertEqual(flow.phase, .escalationPlaceholder)
+        XCTAssertEqual(flow.phase, .escalation)
+        XCTAssertEqual(flow.match?.phase, .escalationDraft)
+        XCTAssertEqual(flow.match?.blueOffers.count, 3)
 
         flow.finishToSummaryStub()
         XCTAssertEqual(flow.phase, .matchSummary)

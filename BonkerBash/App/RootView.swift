@@ -21,6 +21,11 @@ struct RootView: View {
             }
         }
         .tint(.bbGold)
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-bbEscalationSmoke"), path.isEmpty {
+                path.append(AppRoute.match)
+            }
+        }
     }
 }
 

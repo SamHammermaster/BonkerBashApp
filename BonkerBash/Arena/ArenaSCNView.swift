@@ -13,6 +13,7 @@ struct ArenaSCNView: UIViewRepresentable {
     func makeUIView(context: Context) -> ArenaDioramaHostView {
         let host = ArenaDioramaHostView()
         context.coordinator.host = host
+        host.attach(flow: flow)
         if let board = flow.board {
             host.attach(board: board)
         }
@@ -21,12 +22,15 @@ struct ArenaSCNView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ArenaDioramaHostView, context: Context) {
         context.coordinator.host = uiView
+        uiView.attach(flow: flow)
         if let board = flow.board {
             uiView.attach(board: board)
         }
         let combatVisible = flow.phase == .combat || flow.phase == .roundResult || flow.phase == .matchSummary
         uiView.syncCombat(sim: flow.combatSim, alpha: flow.interpolationAlpha, active: combatVisible && flow.combatSim != nil)
+        uiView.syncEscalation(flow.phase == .escalation ? flow.escalationViewState : nil)
         _ = flow.combatRevision
+        _ = flow.escalationRevision
     }
 
     final class Coordinator {
@@ -40,6 +44,8 @@ final class ArenaDioramaHostView: UIView {
     private let titleLabel = UILabel()
     private let confirmButton = UIButton(type: .system)
     private var board: ArenaBoardModel?
+    private weak var flow: PlayNowFlow?
+    private var escalationState: ArenaEscalationViewState?
     private var combatSim: CombatSimState?
     private var interpolationAlpha: Double = 1
     private var combatActive = false
@@ -62,10 +68,19 @@ final class ArenaDioramaHostView: UIView {
         redraw()
     }
 
+    func attach(flow: PlayNowFlow) {
+        self.flow = flow
+    }
+
     func syncCombat(sim: CombatSimState?, alpha: Double, active: Bool) {
         combatSim = sim
         interpolationAlpha = alpha
         combatActive = active
+        redraw()
+    }
+
+    func syncEscalation(_ state: ArenaEscalationViewState?) {
+        escalationState = state
         redraw()
     }
 
@@ -123,12 +138,20 @@ final class ArenaDioramaHostView: UIView {
     }
 
     @objc private func handleTapGesture(_ gesture: UITapGestureRecognizer) {
-        guard !combatActive, let board, gesture.state == .ended else { return }
+        guard !combatActive, gesture.state == .ended else { return }
+        if escalationState != nil {
+            if let arena = diorama.arenaPoint(fromScreen: gesture.location(in: scnView), in: scnView) {
+                flow?.handleEscalationTap(at: arena)
+                redraw()
+            }
+            return
+        }
+        guard let board else { return }
         handleTap(at: gesture.location(in: scnView), board: board)
     }
 
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !combatActive, let board else { return }
+        guard !combatActive else { return }
         let point = gesture.location(in: scnView)
         switch gesture.state {
         case .began:
@@ -136,6 +159,11 @@ final class ArenaDioramaHostView: UIView {
             isDraggingPath = false
         case .changed:
             guard let start = dragStart else { return }
+            if escalationState != nil {
+                handleEscalationPan(from: start, to: point)
+                return
+            }
+            guard let board else { return }
             if !isDraggingPath, hypot(point.x - start.x, point.y - start.y) >= tapSlop {
                 if board.draftZone != nil, board.isBlueTurn, let arena = diorama.arenaPoint(fromScreen: start, in: scnView) {
                     isDraggingPath = true
@@ -149,13 +177,32 @@ final class ArenaDioramaHostView: UIView {
             }
         case .ended, .cancelled:
             if isDraggingPath {
-                board.endPathDrag()
+                if escalationState != nil {
+                    flow?.endEscalationPathDrag()
+                } else {
+                    board?.endPathDrag()
+                }
             }
             dragStart = nil
             isDraggingPath = false
             redraw()
         default:
             break
+        }
+    }
+
+    private func handleEscalationPan(from start: CGPoint, to point: CGPoint) {
+        guard let flow, flow.canDragEscalationPath else { return }
+        if !isDraggingPath, hypot(point.x - start.x, point.y - start.y) >= tapSlop {
+            if let arena = diorama.arenaPoint(fromScreen: start, in: scnView) {
+                isDraggingPath = true
+                flow.beginEscalationPathDrag(at: arena)
+                redraw()
+            }
+        }
+        if isDraggingPath, let arena = diorama.arenaPoint(fromScreen: point, in: scnView) {
+            flow.continueEscalationPathDrag(at: arena)
+            redraw()
         }
     }
 
@@ -187,6 +234,13 @@ final class ArenaDioramaHostView: UIView {
     }
 
     private func redraw() {
+        if let escalationState {
+            diorama.rebuildTerrainIfNeeded(arena: escalationState.arena)
+            diorama.syncEscalation(escalationState)
+            titleLabel.isHidden = true
+            confirmButton.isHidden = true
+            return
+        }
         guard let board else { return }
         diorama.rebuildTerrainIfNeeded(arena: board.arena)
         if combatActive, let sim = combatSim {

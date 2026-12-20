@@ -45,6 +45,19 @@ final class ArenaDioramaScene {
         syncDeployToys(board: board)
     }
 
+    func syncEscalation(_ state: ArenaEscalationViewState) {
+        overlayRoot.childNodes.forEach { $0.removeFromParentNode() }
+        drawEscalationRings(state)
+        for squad in state.squads {
+            let selected = squad.id == state.selectedSquadId || state.highlightedSquadIds.contains(squad.id)
+            overlayRoot.addChildNode(makePath(for: squad, isDraft: false, opacity: selected ? 0.98 : 0.84))
+        }
+        if let draft = state.draftPreview {
+            overlayRoot.addChildNode(makePath(for: draft, isDraft: true, opacity: 0.98))
+        }
+        syncEscalationToys(state)
+    }
+
     func syncCombat(sim: CombatSimState, alpha: Double) {
         overlayRoot.childNodes.forEach { $0.removeFromParentNode() }
         var live = Set<String>()
@@ -214,6 +227,68 @@ final class ArenaDioramaScene {
         seam.geometry?.materials = [ArenaMaterials.unlit(ArenaPalette.goldHi)]
         seam.position = ArenaWorld.worldPosition(col: Double(arena.width) * 0.5, row: Double(arena.seamSplitRow), elev: 0.12)
         terrainRoot.addChildNode(seam)
+    }
+
+    private func drawEscalationRings(_ state: ArenaEscalationViewState) {
+        let occupied = Set(state.squads.map { "\($0.deployZone.col),\($0.deployZone.row)" })
+        let placing = Set(state.placingZones.map { "\($0.col),\($0.row)" })
+        var seen = Set<String>()
+        let zones = state.arena.blueDeployZones + state.arena.redDeployZones + state.customBlueZones + state.customRedZones
+        for zone in zones {
+            let key = "\(zone.col),\(zone.row)"
+            if seen.contains(key) { continue }
+            seen.insert(key)
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.34, pipeRadius: 0.035))
+            let color: UIColor
+            if placing.contains(key) {
+                color = ArenaPalette.goldHi
+            } else if occupied.contains(key) {
+                color = UIColor.white.withAlphaComponent(0.55)
+            } else {
+                color = UIColor.white.withAlphaComponent(0.9)
+            }
+            ring.geometry?.materials = [ArenaMaterials.unlit(color)]
+            ring.position = ArenaWorld.tileCenter(zone)
+            ring.position.y = 0.15
+            overlayRoot.addChildNode(ring)
+        }
+        for option in state.candidatePoints {
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.40, pipeRadius: 0.05))
+            ring.geometry?.materials = [ArenaMaterials.unlit(ArenaPalette.goldHi)]
+            ring.position = ArenaWorld.tileCenter(option.coord)
+            ring.position.y = 0.18
+            overlayRoot.addChildNode(ring)
+        }
+    }
+
+    private func syncEscalationToys(_ state: ArenaEscalationViewState) {
+        var live = Set<String>()
+        var drawn = state.squads
+        if let draft = state.draftPreview {
+            drawn.append(draft)
+        }
+        for squad in drawn {
+            let formation = Self.formation(count: squad.unitCount)
+            let next = squad.waypoints.dropFirst().first
+            let origin = PathSmoothing.tileCenter(squad.deployZone)
+            let dCol = (next?.col ?? origin.col) - origin.col
+            let dRow = (next?.row ?? origin.row - 1) - origin.row
+            for (index, offset) in formation.enumerated() {
+                let id = "\(squad.id)-\(index)"
+                live.insert(id)
+                let toy = toyNodes[id] ?? makeToy(id: id, bonkerId: squad.bonkerId, side: squad.side, scale: index == 0 ? 1.28 : 1.10)
+                toy.position = ArenaWorld.worldPosition(
+                    col: origin.col + offset.col,
+                    row: origin.row + offset.row,
+                    elev: 0.12
+                )
+                toy.setWalking(false)
+                toy.face(deltaCol: dCol, deltaRow: dRow, fallback: squad.side == .blue ? .right : .left)
+                toy.setAliveFade(1)
+                toy.isHidden = false
+            }
+        }
+        pruneToys(keeping: live)
     }
 
     private func drawDeployRings(board: ArenaBoardModel) {
