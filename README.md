@@ -31,8 +31,8 @@ If that simulator runtime is older than the deployment target, pick an installed
 | `BonkerBash/UI/` | Stub Home and match container |
 | `BonkerBash/Arena/` | `SKView` host and empty arena scene |
 | `BonkerBash/Resources/` | Web PNGs, Archivo Black, Rubik |
-| `BonkerBash/Engine/` | Placeholder — engine workstream |
-| `BonkerBash/Data/` | Placeholder — data workstream |
+| `BonkerBash/Engine/` | Rules engine from `main` |
+| `BonkerBash/Data/` | Roster and combat data from `main` |
 | `BonkerBash/Audio/` | Placeholder — audio workstream |
 
 The app is portrait-only on iPhone and iPad.
