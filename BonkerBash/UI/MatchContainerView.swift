@@ -31,6 +31,13 @@ struct MatchContainerView: View {
             if flow.phase == .matchSummary {
                 _ = store.applyMatchSummaryIfPresent(flow.match)
             }
+            if ProcessInfo.processInfo.arguments.contains("-bbEscalationSmoke") {
+                Task { @MainActor in
+                    try? flow.runHarnessThroughDeploy(bluePick: 0)
+                    flow.runCombatToCompletionForHarness()
+                    flow.continueFromRoundResult()
+                }
+            }
         }
     }
 
@@ -56,8 +63,8 @@ struct MatchContainerView: View {
             }
         case .roundResult:
             RoundResultSheet(flow: flow)
-        case .escalationPlaceholder:
-            EscalationPlaceholderSheet(flow: flow)
+        case .escalation:
+            EscalationDraftOverlay(flow: flow, onBackHome: { dismiss() })
         case .matchSummary:
             MatchSummarySheet(flow: flow, onBackHome: {
                 _ = store.applyMatchSummaryIfPresent(flow.match)

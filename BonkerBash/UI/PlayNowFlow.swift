@@ -10,7 +10,7 @@ enum PlayNowPhase: Equatable {
     case versusHandoff
     case combat
     case roundResult
-    case escalationPlaceholder
+    case escalation
     case matchSummary
 }
 
@@ -29,6 +29,14 @@ final class PlayNowFlow: ObservableObject {
     @Published var speed: Int = 1
     @Published private(set) var versusKicker = "ROUND 1"
     @Published private(set) var summaryIsStub = false
+    @Published private(set) var selectedEscalationSquadId: String?
+    @Published private(set) var placingOfferId: String?
+    @Published var placingOrder: TroopOrderId = .neutral
+    @Published private(set) var placingDeployZone: GridCoord?
+    @Published private(set) var placingPath: [ArenaPoint] = []
+    @Published private(set) var escalationLiveStroke: [ArenaPoint] = []
+    @Published private(set) var escalationToast: String?
+    @Published private(set) var escalationRevision: Int = 0
 
     private(set) var combatSim: CombatSimState?
     private var displayLink: CADisplayLink?
@@ -63,6 +71,119 @@ final class PlayNowFlow: ObservableObject {
 
     var interpolationAlpha: Double {
         min(1, accumulator / CombatSim.fixedDt)
+    }
+
+    var escalationStageMode: EscalationStageMode {
+        guard let match, match.phase == .escalationDraft else { return .ready }
+        if !match.pendingDeployPointChoices.isEmpty { return .chooseDeployPoint }
+        if match.bluePicksRemaining <= 0 { return .ready }
+        if placingOffer != nil { return .placeNewTroop }
+        return .chooseCard
+    }
+
+    var placingOffer: ChaosOffer? {
+        guard let placingOfferId else { return nil }
+        return match?.blueOffers.first(where: { $0.id == placingOfferId })
+    }
+
+    var selectedEscalationSquad: MatchSquad? {
+        guard let selectedEscalationSquadId else { return nil }
+        return match?.squads.first(where: { $0.id == selectedEscalationSquadId && $0.side == .blue })
+    }
+
+    var escalationCallout: String? {
+        guard phase == .escalation, let match else { return nil }
+        switch escalationStageMode {
+        case .chooseDeployPoint:
+            return "Tap a numbered gold ring, or claim a spot below."
+        case .placeNewTroop:
+            if let offer = placingOffer {
+                let name = BonkerRoster.definition(for: offer.bonkerId).name
+                return placingDeployZone == nil
+                    ? "Tap a Blue ring to drop \(name)."
+                    : "Drag on the map to bend \(name)'s arrow."
+            }
+            return nil
+        case .chooseCard, .ready:
+            if let squad = selectedEscalationSquad {
+                let name = BonkerRoster.definition(for: squad.bonkerId).name
+                return "Dragging redraws \(name) ×\(squad.unitCount)'s arrow for free."
+            }
+            return "Map stays live. Paths stay visible between rounds."
+        }
+    }
+
+    var escalationViewState: ArenaEscalationViewState? {
+        guard phase == .escalation, let match else { return nil }
+        let squads = match.squads.map { $0.asDeployedSquad() }
+        let placingZones: [GridCoord]
+        if escalationStageMode == .placeNewTroop {
+            placingZones = Escalation.allDeployZones(
+                arena: match.arena,
+                customZones: match.customBlueDeployZones,
+                side: .blue
+            )
+        } else {
+            placingZones = []
+        }
+        let interaction: EscalationArenaInteraction
+        switch escalationStageMode {
+        case .chooseDeployPoint:
+            interaction = .pickDeployPoint
+        case .placeNewTroop:
+            interaction = .placeNewTroop
+        case .chooseCard, .ready:
+            interaction = selectedEscalationSquadId == nil ? .none : .tweakPath
+        }
+        return ArenaEscalationViewState(
+            arena: match.arena,
+            squads: squads,
+            customBlueZones: match.customBlueDeployZones,
+            customRedZones: match.customRedDeployZones,
+            selectedSquadId: selectedEscalationSquadId,
+            highlightedSquadIds: highlightedEscalationSquadIds,
+            draftPreview: placingDraftPreview,
+            placingZones: placingZones,
+            candidatePoints: match.pendingDeployPointChoices,
+            interaction: interaction,
+            stageMode: escalationStageMode
+        )
+    }
+
+    private var highlightedEscalationSquadIds: Set<String> {
+        if let selectedEscalationSquadId {
+            return [selectedEscalationSquadId]
+        }
+        return []
+    }
+
+    private var placingDraftPreview: DeployedSquad? {
+        guard let offer = placingOffer, let zone = placingDeployZone, let match else { return nil }
+        let bonker = BonkerRoster.definition(for: offer.bonkerId)
+        let raw = escalationLiveStroke.count >= 2 ? escalationLiveStroke : placingPath
+        let smoothed = PathSmoothing.smoothAndSnapPath(
+            arena: match.arena,
+            origin: zone,
+            rawPoints: raw,
+            side: .blue,
+            orderCategory: bonker.orderCategory
+        )
+        let blueCount = match.squads.filter { $0.side == .blue }.count
+        return DeployedSquad(
+            id: "draft-blue",
+            side: .blue,
+            turnNumber: match.round,
+            squadIndex: blueCount + 1,
+            bonkerId: offer.bonkerId,
+            unitCount: bonker.baseSquadSize,
+            tier: offer.grantTier ?? match.blueTroopTiers[offer.bonkerId] ?? .one,
+            deployZone: zone,
+            waypoints: smoothed.waypoints,
+            routedPath: smoothed.routedPath,
+            pathLengthTiles: smoothed.pathLengthTiles,
+            pathFollowPolicy: Deployment.defaultPathFollowPolicy,
+            order: placingOrder
+        )
     }
 
     init(matchSeed: String? = nil, initialDeck: [BonkerId] = BonkerRoster.defaultSquad.ids) {
@@ -148,11 +269,10 @@ final class PlayNowFlow: ObservableObject {
             stopCombatClock()
             return
         }
-        phase = .escalationPlaceholder
+        beginEscalationDraft()
     }
 
-    /// Placeholder until a later PR ships escalation cards. Auto-applies legal AI + first Blue offers.
-    func continueFromEscalationPlaceholder() {
+    func beginEscalationDraft() {
         guard var match, match.phase == .roundResult || match.phase == .escalationDraft else {
             finishToSummaryStub()
             return
@@ -161,15 +281,183 @@ final class PlayNowFlow: ObservableObject {
             if match.phase == .roundResult {
                 match = try MatchFsm.advanceToNextRoundEscalation(match)
             }
-            match = try autoCompleteBlueEscalation(match)
-            match = MatchFsm.startNextCombatRound(match)
             self.match = match
-            versusKicker = "ROUND \(match.round)"
-            phase = .versusHandoff
-            scheduleVersusThenCombat()
+            resetEscalationUi()
+            phase = .escalation
+            bumpEscalation()
         } catch {
             finishToSummaryStub()
         }
+    }
+
+    func selectNewDeployPoint(optionId: String) {
+        guard var match else { return }
+        do {
+            match = try MatchFsm.commitBlueNewDeployPoint(match, optionId: optionId)
+            self.match = match
+            showEscalationToast("Spot claimed")
+            bumpEscalation()
+        } catch {
+            showEscalationToast("Could not claim that spot")
+        }
+    }
+
+    func chooseEscalationOffer(_ offer: ChaosOffer) {
+        selectedEscalationSquadId = nil
+        if offer.kind == .newTroop {
+            placingOfferId = offer.id
+            placingOrder = TroopOrders.defaultOrder(for: offer.bonkerId)
+            placingDeployZone = nil
+            placingPath = []
+            escalationLiveStroke = []
+            bumpEscalation()
+            return
+        }
+        commitEscalationPick(
+            EscalationDraftSelection(offerId: offer.id, order: nil, deployZone: nil, rawPath: nil)
+        )
+    }
+
+    func cancelNewTroopPlacement() {
+        placingOfferId = nil
+        placingDeployZone = nil
+        placingPath = []
+        escalationLiveStroke = []
+        bumpEscalation()
+    }
+
+    func setPlacingOrder(_ order: TroopOrderId) {
+        guard let offer = placingOffer, TroopOrders.isValid(bonkerId: offer.bonkerId, order: order) else { return }
+        placingOrder = order
+        bumpEscalation()
+    }
+
+    func confirmNewTroopDrop() {
+        guard let offer = placingOffer, let zone = placingDeployZone else { return }
+        commitEscalationPick(
+            EscalationDraftSelection(
+                offerId: offer.id,
+                order: placingOrder,
+                deployZone: zone,
+                rawPath: placingPath
+            )
+        )
+    }
+
+    func selectEscalationSquad(_ squadId: String?) {
+        guard escalationStageMode == .chooseCard || escalationStageMode == .ready else { return }
+        if let squadId, match?.squads.contains(where: { $0.id == squadId && $0.side == .blue }) == true {
+            selectedEscalationSquadId = squadId
+        } else {
+            selectedEscalationSquadId = nil
+        }
+        bumpEscalation()
+    }
+
+    func clearEscalationSquadSelection() {
+        selectedEscalationSquadId = nil
+        bumpEscalation()
+    }
+
+    func tweakEscalationSquad(order: TroopOrderId? = nil, rawPath: [ArenaPoint]? = nil) {
+        guard var match, let squadId = selectedEscalationSquadId else { return }
+        match = MatchFsm.tweakBlueSquadTactics(match, squadId: squadId, order: order, rawPath: rawPath)
+        self.match = match
+        bumpEscalation()
+    }
+
+    func handleEscalationTap(at point: ArenaPoint) {
+        guard phase == .escalation, let match else { return }
+        let col = Int(floor(point.col))
+        let row = Int(floor(point.row))
+        switch escalationStageMode {
+        case .chooseDeployPoint:
+            if let option = match.pendingDeployPointChoices.first(where: { $0.coord.col == col && $0.coord.row == row }) {
+                selectNewDeployPoint(optionId: option.id)
+                return
+            }
+            if let nearest = nearestCoord(to: point, in: match.pendingDeployPointChoices.map(\.coord), maxDist: 1.15),
+               let option = match.pendingDeployPointChoices.first(where: { $0.coord.col == nearest.col && $0.coord.row == nearest.row }) {
+                selectNewDeployPoint(optionId: option.id)
+            }
+        case .placeNewTroop:
+            let zones = Escalation.allDeployZones(
+                arena: match.arena,
+                customZones: match.customBlueDeployZones,
+                side: .blue
+            )
+            if let zone = zones.first(where: { $0.col == col && $0.row == row }) ?? nearestCoord(to: point, in: zones, maxDist: 1.15) {
+                placingDeployZone = zone
+                placingPath = []
+                escalationLiveStroke = []
+                bumpEscalation()
+            }
+        case .chooseCard, .ready:
+            if let squad = nearestBlueSquad(to: point) {
+                selectEscalationSquad(squad.id)
+            } else {
+                selectEscalationSquad(nil)
+            }
+        }
+    }
+
+    func beginEscalationPathDrag(at point: ArenaPoint) {
+        guard let origin = escalationPathOrigin else { return }
+        escalationLiveStroke = [PathSmoothing.tileCenter(origin), point]
+        bumpEscalation()
+    }
+
+    func continueEscalationPathDrag(at point: ArenaPoint) {
+        guard escalationPathOrigin != nil else { return }
+        if let last = escalationLiveStroke.last, PathSmoothing.dist(last, point) < 0.16 {
+            return
+        }
+        escalationLiveStroke.append(point)
+        bumpEscalation()
+    }
+
+    func endEscalationPathDrag() {
+        let stroke = escalationLiveStroke
+        escalationLiveStroke = []
+        guard stroke.count >= 2, PathSmoothing.computePolylineLength(stroke) >= 0.75 else {
+            bumpEscalation()
+            return
+        }
+        if escalationStageMode == .placeNewTroop, placingDeployZone != nil {
+            placingPath = stroke
+        } else if selectedEscalationSquadId != nil {
+            tweakEscalationSquad(rawPath: stroke)
+            return
+        }
+        bumpEscalation()
+    }
+
+    var canDragEscalationPath: Bool {
+        escalationPathOrigin != nil
+    }
+
+    func startEscalationCombat() {
+        guard var match, match.phase == .escalationDraft else { return }
+        match = MatchFsm.startNextCombatRound(match)
+        guard match.phase == .combat else { return }
+        self.match = match
+        resetEscalationUi()
+        versusKicker = "ROUND \(match.round)"
+        phase = .versusHandoff
+        scheduleVersusThenCombat()
+    }
+
+    /// Test harness: spend remaining Blue picks with the first legal offer, then start combat.
+    func completeEscalationForHarness() throws {
+        if phase == .roundResult {
+            beginEscalationDraft()
+        }
+        guard var match, match.phase == .escalationDraft else {
+            throw EngineError.invalidMatch("Escalation draft is not active")
+        }
+        match = try autoCompleteBlueEscalation(match)
+        self.match = match
+        startEscalationCombat()
     }
 
     func finishToSummaryStub() {
@@ -206,6 +494,7 @@ final class PlayNowFlow: ObservableObject {
         speed = 1
         summaryIsStub = false
         versusKicker = "ROUND 1"
+        resetEscalationUi()
         phase = .deck
     }
 
@@ -387,6 +676,89 @@ final class PlayNowFlow: ObservableObject {
             )
         }
         return match
+    }
+
+    private var escalationPathOrigin: GridCoord? {
+        if escalationStageMode == .placeNewTroop {
+            return placingDeployZone
+        }
+        if (escalationStageMode == .chooseCard || escalationStageMode == .ready),
+           let squad = selectedEscalationSquad {
+            return squad.deployZone
+        }
+        return nil
+    }
+
+    private func commitEscalationPick(_ selection: EscalationDraftSelection) {
+        guard var match else { return }
+        do {
+            match = try MatchFsm.commitBlueEscalationPick(match, selection: selection)
+            self.match = match
+            placingOfferId = nil
+            placingDeployZone = nil
+            placingPath = []
+            escalationLiveStroke = []
+            selectedEscalationSquadId = nil
+            if let summary = match.recentBlueEscalations.last {
+                showEscalationToast(summary.detail)
+            }
+            bumpEscalation()
+        } catch {
+            showEscalationToast("That upgrade could not be applied")
+        }
+    }
+
+    private func resetEscalationUi() {
+        selectedEscalationSquadId = nil
+        placingOfferId = nil
+        placingDeployZone = nil
+        placingPath = []
+        escalationLiveStroke = []
+        escalationToast = nil
+    }
+
+    private func bumpEscalation() {
+        escalationRevision += 1
+        objectWillChange.send()
+    }
+
+    private func showEscalationToast(_ text: String) {
+        escalationToast = text
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            guard let self, self.escalationToast == text else { return }
+            self.escalationToast = nil
+        }
+    }
+
+    private func nearestCoord(to point: ArenaPoint, in coords: [GridCoord], maxDist: Double) -> GridCoord? {
+        var best: GridCoord?
+        var bestDist = maxDist
+        for coord in coords {
+            let dist = hypot(Double(coord.col) + 0.5 - point.col, Double(coord.row) + 0.5 - point.row)
+            if dist < bestDist {
+                bestDist = dist
+                best = coord
+            }
+        }
+        return best
+    }
+
+    private func nearestBlueSquad(to point: ArenaPoint) -> MatchSquad? {
+        guard let match else { return nil }
+        var best: MatchSquad?
+        var bestDist = 1.2
+        for squad in match.squads where squad.side == .blue {
+            let dist = hypot(
+                Double(squad.deployZone.col) + 0.5 - point.col,
+                Double(squad.deployZone.row) + 0.5 - point.row
+            )
+            if dist < bestDist {
+                bestDist = dist
+                best = squad
+            }
+        }
+        return best
     }
 }
 

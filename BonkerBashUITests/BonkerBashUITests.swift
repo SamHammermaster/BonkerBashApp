@@ -68,6 +68,26 @@ final class BonkerBashUITests: XCTestCase {
     }
 
     @MainActor
+    func testEscalationDraftSmoke() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("-bbEscalationSmoke")
+        app.launch()
+
+        let overlay = app.descendants(matching: .any)["escalationDraftOverlay"]
+        XCTAssertTrue(overlay.waitForExistence(timeout: 25))
+
+        if app.descendants(matching: .any)["escalationDeployPointPanel"].waitForExistence(timeout: 1) {
+            app.buttons["escalationDeployPoint-1"].tap()
+        }
+
+        let cardVisible = app.staticTexts["UPGRADE CYCLE"].waitForExistence(timeout: 5)
+            || app.descendants(matching: .any)["escalationReadyPanel"].exists
+            || app.buttons["escalationFightButton"].exists
+        XCTAssertTrue(cardVisible)
+        attachScreenshot(named: "escalation-draft", app: app)
+    }
+
+    @MainActor
     private func attachScreenshot(named name: String, app: XCUIApplication) {
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
