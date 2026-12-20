@@ -334,6 +334,8 @@ final class PlayNowFlow: ObservableObject {
 
     func confirmNewTroopDrop() {
         guard let offer = placingOffer, let zone = placingDeployZone else { return }
+        GameAudio.shared.play(.squadDrop)
+        GameHaptics.light()
         commitEscalationPick(
             EscalationDraftSelection(
                 offerId: offer.id,
@@ -532,6 +534,27 @@ final class PlayNowFlow: ObservableObject {
         }
     }
 
+    /// QA harness: play a full vs-AI match through deploy, combat, and escalation.
+    func runFullMatchForHarness() throws {
+        try runHarnessThroughDeploy(bluePick: 0)
+        var guardRounds = 0
+        while phase != .matchSummary, guardRounds < 64 {
+            guardRounds += 1
+            switch phase {
+            case .versusHandoff:
+                skipVersusHandoff()
+            case .combat:
+                runCombatToCompletionForHarness()
+            case .roundResult:
+                continueFromRoundResult()
+            case .escalation:
+                try completeEscalationForHarness()
+            case .deck, .mapDraft, .deploying, .matchSummary:
+                return
+            }
+        }
+    }
+
     func runCombatToCompletionForHarness() {
         stopCombatClock()
         guard let sim = combatSim else { return }
@@ -599,6 +622,8 @@ final class PlayNowFlow: ObservableObject {
         lastTickTime = 0
         combatRevision += 1
         phase = .combat
+        GameAudio.shared.setStage(.battle)
+        GameHaptics.light()
         startCombatClock()
     }
 
@@ -631,6 +656,9 @@ final class PlayNowFlow: ObservableObject {
         var safety = 0
         while accumulator >= CombatSim.fixedDt, safety < 4, sim.outcome == nil {
             CombatSim.step(sim, dt: CombatSim.fixedDt)
+            for cue in sim.recentAudioCues {
+                GameAudio.shared.playCombat(cue)
+            }
             accumulator -= CombatSim.fixedDt
             safety += 1
         }
@@ -645,6 +673,11 @@ final class PlayNowFlow: ObservableObject {
         guard let match, match.phase == .combat, let outcome = combatSim?.outcome else { return }
         stopCombatClock()
         self.match = MatchFsm.recordCombatRoundResult(match, outcome: outcome)
+        let blueWon = outcome.winner == .blue
+        GameAudio.shared.play(.roundResult(won: blueWon))
+        if blueWon {
+            GameHaptics.light()
+        }
         phase = self.match?.phase == .matchEnd ? .matchSummary : .roundResult
         if self.match?.phase == .matchEnd {
             summaryIsStub = false

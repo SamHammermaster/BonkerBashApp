@@ -48,6 +48,7 @@ struct MapDraftSheet: View {
                 HStack(spacing: 8) {
                     ForEach(Array(flow.blueHalfOptions.enumerated()), id: \.offset) { index, half in
                         Button {
+                            GameAudio.shared.play(.pop)
                             flow.previewBlueHalf(index)
                         } label: {
                             VStack(spacing: 4) {
@@ -82,6 +83,7 @@ struct MapDraftSheet: View {
                 Spacer(minLength: 4)
 
                 Button {
+                    GameAudio.shared.play(.seamLock)
                     flow.lockArena()
                 } label: {
                     Text("LOCK IN ARENA")

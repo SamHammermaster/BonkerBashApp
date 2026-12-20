@@ -16,6 +16,10 @@ final class GuestProfileStore: ObservableObject {
         } else {
             self.appliedMatchSeeds = []
         }
+        let soundOn = profile.settings.soundEnabled
+        Task { @MainActor in
+            GameAudio.shared.configure(soundEnabled: soundOn)
+        }
     }
 
     func updateName(_ name: String) {
@@ -36,6 +40,9 @@ final class GuestProfileStore: ObservableObject {
     func setSoundEnabled(_ enabled: Bool) {
         profile.settings.soundEnabled = enabled
         persist()
+        Task { @MainActor in
+            GameAudio.shared.setSoundEnabled(enabled)
+        }
     }
 
     func setReducedMotion(_ enabled: Bool) {

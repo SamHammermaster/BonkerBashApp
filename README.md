@@ -33,7 +33,7 @@ If that simulator runtime is older than the deployment target, pick an installed
 | `BonkerBash/Arena/` | SceneKit diorama host, projection, and 3D unit toys |
 | `BonkerBash/Resources/` | Web PNGs, Archivo Black, Rubik |
 | `BonkerBash/Engine/` | Rules engine from `main` |
-| `BonkerBash/Audio/` | Placeholder — audio workstream |
+| `BonkerBash/Audio/` | Procedural menu/plan/battle music and combat SFX, gated by the sound setting |
 
 The app is portrait-only on iPhone and iPad.
 
