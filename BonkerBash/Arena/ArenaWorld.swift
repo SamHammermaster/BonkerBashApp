@@ -26,4 +26,23 @@ nonisolated enum ArenaWorld {
     static func tileCenter(_ coord: GridCoord) -> SCNVector3 {
         worldPosition(col: Double(coord.col) + 0.5, row: Double(coord.row) + 0.5)
     }
+
+    /// Far (Red / row 0) units shrink; near (Blue / last row) units stay full size.
+    static func unitDepthScale(row: Double, rows: Int = MapConstants.stitchedHeight) -> Float {
+        let maxRow = Double(max(rows - 1, 1))
+        let t = Float(min(1, max(0, row / maxRow)))
+        return 0.80 + t * 0.26
+    }
+
+    /// Ground shadows stay readable up close and fade toward the far edge.
+    static func unitShadowOpacity(row: Double, rows: Int = MapConstants.stitchedHeight) -> CGFloat {
+        let maxRow = Double(max(rows - 1, 1))
+        let t = CGFloat(min(1, max(0, row / maxRow)))
+        return 0.26 + t * 0.38
+    }
+
+    /// Nearer rows draw later so overlapping 2.5D sprites stack correctly.
+    static func unitDrawOrder(row: Double) -> Int {
+        100 + Int((row * 16).rounded())
+    }
 }

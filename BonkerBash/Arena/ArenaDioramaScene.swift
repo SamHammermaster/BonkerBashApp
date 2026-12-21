@@ -1,7 +1,7 @@
 import SceneKit
 import UIKit
 
-/// SceneKit General's Diorama: tilted island, waist-high cover, volumetric squads.
+/// SceneKit General's Diorama: tilted island, waist-high cover, 2.5D PNG squads.
 final class ArenaDioramaScene {
     let scene = SCNScene()
     let cameraNode = SCNNode()
@@ -11,7 +11,7 @@ final class ArenaDioramaScene {
     private let unitRoot = SCNNode()
     private let floorHit = SCNNode()
     private var builtArenaId: String?
-    private var toyNodes: [String: BonkerToyNode] = [:]
+    private var toyNodes: [String: BonkerSpriteNode] = [:]
 
     static let floorCategory = 1 << 2
 
@@ -67,6 +67,7 @@ final class ArenaDioramaScene {
             let y = unit.prevY + (unit.y - unit.prevY) * alpha
             let toy = toyNodes[unit.id] ?? makeToy(id: unit.id, bonkerId: unit.bonkerId, side: unit.side, scale: Float(unit.visualScale) * 1.18)
             toy.position = ArenaWorld.worldPosition(col: x, row: y, elev: 0.12)
+            toy.applyFieldDepth(row: y)
             let moving = hypot(unit.vx, unit.vy) > 0.04 && unit.alive
             toy.setWalking(moving)
             toy.face(deltaCol: unit.vx, deltaRow: unit.vy, fallback: unit.facing)
@@ -282,6 +283,7 @@ final class ArenaDioramaScene {
                     row: origin.row + offset.row,
                     elev: 0.12
                 )
+                toy.applyFieldDepth(row: origin.row + offset.row)
                 toy.setWalking(false)
                 toy.face(deltaCol: dCol, deltaRow: dRow, fallback: squad.side == .blue ? .right : .left)
                 toy.setAliveFade(1)
@@ -386,6 +388,7 @@ final class ArenaDioramaScene {
                     row: origin.row + offset.row,
                     elev: 0.12
                 )
+                toy.applyFieldDepth(row: origin.row + offset.row)
                 toy.setWalking(false)
                 toy.face(deltaCol: dCol, deltaRow: dRow, fallback: squad.side == .blue ? .right : .left)
                 toy.setAliveFade(1)
@@ -395,8 +398,8 @@ final class ArenaDioramaScene {
         pruneToys(keeping: live)
     }
 
-    private func makeToy(id: String, bonkerId: BonkerId, side: ArenaSide, scale: Float) -> BonkerToyNode {
-        let toy = BonkerToyNode(bonkerId: bonkerId, side: side, scale: scale)
+    private func makeToy(id: String, bonkerId: BonkerId, side: ArenaSide, scale: Float) -> BonkerSpriteNode {
+        let toy = BonkerSpriteNode(bonkerId: bonkerId, side: side, scale: scale)
         toyNodes[id] = toy
         unitRoot.addChildNode(toy)
         return toy

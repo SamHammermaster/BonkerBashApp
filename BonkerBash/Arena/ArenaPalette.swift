@@ -67,24 +67,10 @@ nonisolated enum ArenaPalette {
             : UIColor(red: 1, green: 82 / 255, blue: 99 / 255, alpha: 1)
     }
 
-    static func toyBody(_ id: BonkerId) -> UIColor {
-        switch id {
-        case .grumple: return UIColor(red: 0.93, green: 0.38, blue: 0.16, alpha: 1)
-        case .plonker: return UIColor(red: 0.86, green: 0.62, blue: 0.38, alpha: 1)
-        case .pricklet: return UIColor(red: 0.42, green: 0.78, blue: 0.28, alpha: 1)
-        case .splort: return UIColor(red: 0.28, green: 0.78, blue: 0.72, alpha: 1)
-        case .bonklet: return UIColor(red: 0.62, green: 0.38, blue: 0.86, alpha: 1)
-        }
-    }
-
-    static func toyAccent(_ id: BonkerId) -> UIColor {
-        switch id {
-        case .grumple: return UIColor(red: 0.96, green: 0.78, blue: 0.52, alpha: 1)
-        case .plonker: return UIColor(red: 0.38, green: 0.62, blue: 0.28, alpha: 1)
-        case .pricklet: return UIColor(red: 0.92, green: 0.28, blue: 0.48, alpha: 1)
-        case .splort: return UIColor(red: 0.98, green: 0.62, blue: 0.28, alpha: 1)
-        case .bonklet: return UIColor(red: 0.96, green: 0.86, blue: 0.78, alpha: 1)
-        }
+    static func teamShadow(_ side: ArenaSide) -> UIColor {
+        side == .blue
+            ? UIColor(red: 18 / 255, green: 42 / 255, blue: 78 / 255, alpha: 1)
+            : UIColor(red: 78 / 255, green: 22 / 255, blue: 28 / 255, alpha: 1)
     }
 }
 
