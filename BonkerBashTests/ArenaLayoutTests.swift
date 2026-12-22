@@ -18,16 +18,14 @@ final class ArenaLayoutTests: XCTestCase {
         XCTAssertLessThan(top.y, bottom.y)
     }
 
-    func testDioramaPerspectiveNarrowsFarEdge() {
+    func testWebPerspectiveNarrowsFarEdge() {
         let layout = ArenaLayout.fitting(sceneSize: CGSize(width: 390, height: 844))
         let farLeft = layout.scenePoint(col: 0, row: 0)
         let farRight = layout.scenePoint(col: 9, row: 0)
         let nearLeft = layout.scenePoint(col: 0, row: 16)
         let nearRight = layout.scenePoint(col: 9, row: 16)
         XCTAssertLessThan(farRight.x - farLeft.x, nearRight.x - nearLeft.x)
-        XCTAssertEqual(ArenaProjection.cameraPitchDegrees, 47, accuracy: 0.1)
-        XCTAssertGreaterThanOrEqual(ArenaWorld.cameraPitchDegrees, 45)
-        XCTAssertLessThanOrEqual(ArenaWorld.cameraPitchDegrees, 55)
+        XCTAssertEqual(layout.projection.topScale, 0.85, accuracy: 0.001)
     }
 
     func testHitTestingRoundTripsTileCenters() {

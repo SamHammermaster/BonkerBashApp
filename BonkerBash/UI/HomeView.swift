@@ -15,7 +15,7 @@ struct HomeView: View {
 
     var body: some View {
         ZStack {
-            HomeSkyBackdrop()
+            StorybookMatchBackdrop()
 
             VStack(spacing: 10) {
                 topHud
@@ -188,7 +188,7 @@ struct HomeView: View {
             HStack(spacing: 10) {
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 20, weight: .black))
-                Text("BATTLE")
+                Text("PLAY NOW!")
             }
         }
         .buttonStyle(
@@ -197,11 +197,11 @@ struct HomeView: View {
                 fill: .bbGold,
                 fillDeep: .bbGoldDeep,
                 lip: .bbGoldLip,
-                foreground: Color.bbEspressoInk
+                foreground: Color.white
             )
         )
         .accessibilityIdentifier("playNowButton")
-        .accessibilityLabel("Battle")
+        .accessibilityLabel("Play Now")
     }
 
     private var avatarBonkerId: BonkerId {

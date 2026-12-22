@@ -6,8 +6,7 @@ struct DeckSelectSheet: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.bbNavyDeep, .bbNavy, .bbNavyHi], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            StorybookMatchBackdrop()
 
             VStack(spacing: 14) {
                 HStack {

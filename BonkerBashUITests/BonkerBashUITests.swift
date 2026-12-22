@@ -31,7 +31,7 @@ final class BonkerBashUITests: XCTestCase {
     }
 
     @MainActor
-    func testDioramaArenaShowsTiltedIslandAndSquads() throws {
+    func testCartoonArenaShowsWebMapAndSquads() throws {
         let app = XCUIApplication()
         app.launch()
 
@@ -49,22 +49,23 @@ final class BonkerBashUITests: XCTestCase {
 
         let hint = app.staticTexts["TAP A RING  ·  SQUAD 1 OF 3"]
         XCTAssertTrue(hint.waitForExistence(timeout: 6))
-        attachScreenshot(named: "diorama-open", app: app)
+        XCTAssertTrue(app.descendants(matching: .any)["arenaCartoonView"].waitForExistence(timeout: 4))
+        attachScreenshot(named: "web-parity-open", app: app)
 
         let confirm = app.buttons["confirmDeployButton"]
         let preferredTiles = ["tile-4-14", "tile-1-14", "tile-7-14", "tile-4-13", "tile-1-13"]
         for name in preferredTiles {
-            let tile = app.otherElements[name]
+            let tile = app.buttons[name].exists ? app.buttons[name] : app.otherElements[name]
             if tile.waitForExistence(timeout: 1) {
                 tile.tap()
                 if confirm.waitForExistence(timeout: 1.5) { break }
             }
         }
         XCTAssertTrue(confirm.waitForExistence(timeout: 2), "Expected a Blue deploy ring tap to open CONFIRM")
-        attachScreenshot(named: "diorama-squad-path", app: app)
+        attachScreenshot(named: "web-parity-squad-path", app: app)
         confirm.tap()
         sleep(1)
-        attachScreenshot(named: "diorama-confirmed", app: app)
+        attachScreenshot(named: "web-parity-confirmed", app: app)
     }
 
     @MainActor
