@@ -196,8 +196,10 @@ struct EscalationDraftOverlay: View {
                 .font(.bbUI(11, weight: .medium))
                 .foregroundStyle(Color.bbTextSoft)
 
-            ForEach(flow.match?.blueOffers ?? [], id: \.id) { offer in
-                offerCard(offer)
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(flow.match?.blueOffers ?? [], id: \.id) { offer in
+                    offerCard(offer)
+                }
             }
         }
         .padding(12)
@@ -224,12 +226,26 @@ struct EscalationDraftOverlay: View {
         return Button {
             flow.chooseEscalationOffer(offer)
         } label: {
-            HStack(spacing: 10) {
+            VStack(spacing: 6) {
                 ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [Color.white.opacity(0.42), Color.bbNavyDeep.opacity(0.55)],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 48
+                            )
+                        )
+                        .frame(width: 78, height: 78)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(Color.bbEspressoInk, lineWidth: 2.4)
+                        )
                     BundleImage.image(named: bonker.name)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 52, height: 52)
+                        .frame(width: 68, height: 68)
                     Text(crest(for: offer))
                         .font(.bbDisplay(10))
                         .foregroundStyle(offer.kind == .upgradeTroop ? Color.bbEspressoInk : .white)
@@ -239,43 +255,40 @@ struct EscalationDraftOverlay: View {
                         .clipShape(Capsule())
                         .offset(y: 8)
                 }
-                .frame(width: 58, height: 58)
+                .padding(.bottom, 6)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(badge(for: offer.kind))
-                            .font(.bbDisplay(10))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(badgeFill(for: offer.kind))
-                            .clipShape(Capsule())
-                        Spacer()
-                        Text(offer.kind == .newTroop ? "PLACE →" : "APPLY")
-                            .font(.bbDisplay(10))
-                            .foregroundStyle(Color.bbGoldHi)
-                    }
-                    Text(offer.title.uppercased())
-                        .font(.bbDisplay(14))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(statsLine(for: offer))
-                        .font(.bbUI(11, weight: .bold))
-                        .foregroundStyle(Color.bbGoldHi)
-                    Text(offer.description)
-                        .font(.bbUI(11, weight: .medium))
-                        .foregroundStyle(Color.bbTextSoft)
-                        .lineLimit(2)
-                }
+                Text(badge(for: offer.kind))
+                    .font(.bbDisplay(9))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(badgeFill(for: offer.kind))
+                    .clipShape(Capsule())
+                Text(offer.title.uppercased())
+                    .font(.bbDisplay(12))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text(statsLine(for: offer))
+                    .font(.bbUI(10, weight: .bold))
+                    .foregroundStyle(Color.bbGoldHi)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                Text(offer.kind == .newTroop ? "PLACE →" : "1-CLICK")
+                    .font(.bbDisplay(10))
+                    .foregroundStyle(Color.bbGoldHi)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 196, alignment: .top)
             .background(cardFill(for: offer.kind))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(cardStroke(for: offer.kind), lineWidth: 2.5)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(cardStroke(for: offer.kind), lineWidth: 3)
             )
+            .shadow(color: Color.bbEspressoInk.opacity(0.45), radius: 0, y: 5)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("escalationOffer-\(offer.kind.rawValue)-\(offer.bonkerId.rawValue)")

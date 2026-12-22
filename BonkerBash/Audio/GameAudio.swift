@@ -128,6 +128,10 @@ final class GameAudio {
     // MARK: - Engine
 
     private func startEngineIfNeeded() {
+        #if targetEnvironment(simulator)
+        // Simulator RemoteIO can abort the process on RPC timeout; keep gameplay tappable.
+        return
+        #endif
         if format == nil {
             format = AVAudioFormat(standardFormatWithSampleRate: AudioSynth.sampleRate, channels: 1)
         }

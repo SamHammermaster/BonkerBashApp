@@ -6,8 +6,7 @@ struct MapDraftSheet: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.bbNavyDeep, .bbNavy, .bbNavyHi], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            StorybookMatchBackdrop()
 
             VStack(spacing: 12) {
                 HStack {

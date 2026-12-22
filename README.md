@@ -1,6 +1,6 @@
 # Bonker Bash for iOS
 
-Native SwiftUI shell for the Bonker Bash vertical port. The match arena is a SceneKit General's Diorama (~47° camera) with 2.5D PNG Bonker sprites, ground shadows, and depth scale.
+Native SwiftUI shell for the Bonker Bash vertical port. The match arena is a portrait CartoonArena (web projection, stone pavers, full-size PNG Bonker rigs) rather than a SceneKit island.
 
 ## Requirements
 
@@ -30,7 +30,7 @@ If that simulator runtime is older than the deployment target, pick an installed
 | `BonkerBash/Data/` | Roster, combat data, guest profile, realm ladder |
 | `BonkerBash/UI/` | Vertical Home, deck/dossier/settings sheets, match container |
 | `BonkerBash/App/` | SwiftUI lifecycle, root navigation, UserDefaults guest profile |
-| `BonkerBash/Arena/` | SceneKit diorama host, projection, and 2.5D PNG unit sprites |
+| `BonkerBash/Arena/` | SwiftUI CartoonArena canvas, web projection, and full-size PNG unit rigs |
 | `BonkerBash/Resources/` | Web PNGs, Archivo Black, Rubik |
 | `BonkerBash/Engine/` | Rules engine from `main` |
 | `BonkerBash/Audio/` | Procedural menu/plan/battle music and combat SFX, gated by the sound setting |

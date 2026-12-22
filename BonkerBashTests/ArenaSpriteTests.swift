@@ -1,4 +1,3 @@
-import SceneKit
 import XCTest
 @testable import BonkerBash
 
@@ -15,28 +14,30 @@ final class ArenaSpriteTests: XCTestCase {
         }
     }
 
-    func testFarUnitsAreSmallerAndShadowsFade() {
-        XCTAssertLessThan(ArenaWorld.unitDepthScale(row: 1), ArenaWorld.unitDepthScale(row: 14))
-        XCTAssertLessThan(ArenaWorld.unitShadowOpacity(row: 1), ArenaWorld.unitShadowOpacity(row: 14))
-        XCTAssertGreaterThan(ArenaWorld.unitDrawOrder(row: 14), ArenaWorld.unitDrawOrder(row: 1))
+    func testCombatUnitsOccupyWebLikeCellScale() {
+        let layout = ArenaLayout.fitting(sceneSize: CGSize(width: 390, height: 520))
+        let near = CartoonArenaUnits.combatSize(
+            bonkerId: .grumple,
+            visualScale: 1,
+            tileSize: layout.tileSize,
+            depth: layout.projection.perspectiveScale(atRow: 14)
+        )
+        let far = CartoonArenaUnits.combatSize(
+            bonkerId: .grumple,
+            visualScale: 1,
+            tileSize: layout.tileSize,
+            depth: layout.projection.perspectiveScale(atRow: 1)
+        )
+        XCTAssertGreaterThan(near, 32, "Near units should read as full character rigs")
+        XCTAssertGreaterThan(near, far)
+        XCTAssertGreaterThan(
+            CartoonArenaUnits.combatSize(bonkerId: .plonker, visualScale: 1, tileSize: layout.tileSize, depth: 1),
+            CartoonArenaUnits.combatSize(bonkerId: .bonklet, visualScale: 1, tileSize: layout.tileSize, depth: 1)
+        )
     }
 
-    func testSpriteNodeUsesPngBillboardAndTeamShadow() {
-        let blue = BonkerSpriteNode(bonkerId: .grumple, side: .blue, scale: 1.1)
-        XCTAssertTrue(blue.usesBillboardSprite)
-        XCTAssertEqual(blue.spriteImage.size, BonkerSpriteArt.image(for: .grumple).size)
-        XCTAssertNotNil(blue.childNode(withName: "ground-shadow", recursively: false))
-        XCTAssertNotNil(blue.childNode(withName: "sprite-grumple", recursively: true))
-
-        blue.applyFieldDepth(row: 14)
-        let nearScale = blue.scale.x
-        let nearShadow = blue.shadowOpacity
-        blue.applyFieldDepth(row: 1)
-        XCTAssertLessThan(blue.scale.x, nearScale)
-        XCTAssertLessThan(blue.shadowOpacity, nearShadow)
-
-        let red = BonkerSpriteNode(bonkerId: .plonker, side: .red, scale: 1)
-        XCTAssertTrue(red.usesBillboardSprite)
-        XCTAssertNotEqual(ArenaPalette.teamShadow(.blue), ArenaPalette.teamShadow(.red))
+    func testTeamRingsStayDistinct() {
+        XCTAssertNotEqual(ArenaPalette.teamRing(.blue), ArenaPalette.teamRing(.red))
+        XCTAssertNotEqual(ArenaPalette.ground(.blue, tone: 0), ArenaPalette.ground(.red, tone: 0))
     }
 }

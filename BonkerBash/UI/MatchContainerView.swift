@@ -11,15 +11,30 @@ struct MatchContainerView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.bbNavyDeep.ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                LinearGradient(
+                    colors: [Color.bbSkyTop, Color(bbHex: 0x3A9BE0), Color(bbHex: 0x2478B8)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
 
-            if flow.board != nil {
-                ArenaSCNView(flow: flow)
-                    .ignoresSafeArea()
+                if flow.board != nil {
+                    VStack(spacing: 0) {
+                        CartoonArenaView(
+                            flow: flow,
+                            reducedMotion: store.profile.settings.reducedMotion
+                        )
+                        .padding(.top, arenaTopPad)
+                        .frame(height: geo.size.height * arenaFraction)
+                        Spacer(minLength: 0)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                }
+
+                overlay
             }
-
-            overlay
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
@@ -54,6 +69,29 @@ struct MatchContainerView: View {
         }
         .onDisappear {
             GameAudio.shared.setStage(.menu)
+        }
+    }
+
+    /// Web battle keeps the island in the upper band; portrait cards sit underneath.
+    private var arenaFraction: CGFloat {
+        switch flow.phase {
+        case .escalation:
+            return 0.56
+        case .combat, .roundResult, .matchSummary:
+            return 0.70
+        default:
+            return 0.82
+        }
+    }
+
+    private var arenaTopPad: CGFloat {
+        switch flow.phase {
+        case .combat, .roundResult, .matchSummary:
+            return 92
+        case .deploying, .escalation, .versusHandoff:
+            return 52
+        default:
+            return 0
         }
     }
 

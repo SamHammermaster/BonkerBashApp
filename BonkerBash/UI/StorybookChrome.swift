@@ -117,6 +117,37 @@ struct BonkerPortrait: View {
     }
 }
 
+struct StorybookMatchBackdrop: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(bbHex: 0x7ED0FF), Color.bbSkyTop, Color(bbHex: 0x3A9BE0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Canvas { context, size in
+                let clouds: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                    (0.08, 0.10, 0.28, 0.07),
+                    (0.62, 0.07, 0.30, 0.08),
+                    (0.22, 0.18, 0.22, 0.06),
+                    (0.70, 0.20, 0.24, 0.06),
+                ]
+                for cloud in clouds {
+                    let rect = CGRect(
+                        x: cloud.0 * size.width,
+                        y: cloud.1 * size.height,
+                        width: cloud.2 * size.width,
+                        height: cloud.3 * size.height
+                    )
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.72)))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .ignoresSafeArea()
+    }
+}
+
 struct HomeSkyBackdrop: View {
     var body: some View {
         ZStack {
