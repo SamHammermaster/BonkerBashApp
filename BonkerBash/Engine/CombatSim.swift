@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated enum CombatSim {
     static let fixedDt = 1.0 / 30.0
-    static let defaultRoundDurationSec = 30.0
+    static let defaultRoundDurationSec = 48.0
     private static let wallPadding = 0.22
     private static let looseWaypointRadius = 0.65
     private static let koFadeDurationSec = 0.62

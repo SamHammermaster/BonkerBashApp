@@ -13,20 +13,22 @@ struct BonkerUnitSpriteView: View {
     var showGroundRing: Bool = true
     var hitFlash: Bool = false
     var reducedMotion: Bool = false
+    var animateIdle: Bool = true
 
     var body: some View {
         let profile = BonkerAnimations.profile(for: bonkerId)
         let hpPct = max(0, min(1, hp / max(1, maxHp)))
-        TimelineView(.animation(minimumInterval: reducedMotion ? 1 : 1 / 30, paused: reducedMotion)) { timeline in
+        let motionOff = reducedMotion || !animateIdle
+        TimelineView(.animation(minimumInterval: motionOff ? 1 : 1 / 20, paused: motionOff)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let bob = reducedMotion ? 0 : sin(t * 2.4 + Double(bonkerId.hashValue % 7)) * size * 0.035
-            let squash = reducedMotion ? 1 : 1 + sin(t * 2.4) * 0.04
+            let bob = motionOff ? 0 : sin(t * 2.4 + Double(bonkerId.hashValue % 7)) * size * 0.03
+            let squash = motionOff ? 1 : 1 + sin(t * 2.4) * 0.03
             ZStack(alignment: .bottom) {
+                Ellipse()
+                    .fill(Color(red: 24 / 255, green: 16 / 255, blue: 10 / 255, opacity: 0.42))
+                    .frame(width: size * 0.70, height: size * 0.20)
+                    .offset(y: size * 0.04)
                 if showGroundRing {
-                    Ellipse()
-                        .fill(Color(red: 24 / 255, green: 16 / 255, blue: 10 / 255, opacity: 0.38))
-                        .frame(width: size * 0.62, height: size * 0.18)
-                        .offset(y: size * 0.02)
                     Ellipse()
                         .stroke(teamRing, lineWidth: max(2, size * 0.045))
                         .background(
@@ -42,8 +44,7 @@ struct BonkerUnitSpriteView: View {
                     .scaleEffect(x: facing == .right ? 1 : -1, y: 1)
                     .scaleEffect(x: state == .attack ? 1.06 : squash, y: state == .attack ? 0.94 : 2 - squash, anchor: .bottom)
                     .offset(y: -bob + CGFloat(profile.groundOffsetPct) * size * 0.002)
-                    .shadow(color: teamGlow.opacity(0.7), radius: size * 0.08)
-                    .colorMultiply(hitFlash ? Color.white : Color.white)
+                    .shadow(color: teamGlow.opacity(0.45), radius: size * 0.05)
                     .brightness(hitFlash ? 0.35 : 0)
                     .opacity(state == .ko ? 0.35 : 1)
 
@@ -89,12 +90,11 @@ enum CartoonArenaUnits {
         tileSize: CGFloat,
         depth: CGFloat
     ) -> CGFloat {
-        let web = BonkerSpriteArt.webCombatPixelSize(for: bonkerId)
-        let factor = web / 54
-        return max(46, tileSize * 1.72 * factor * CGFloat(visualScale) * depth)
+        let role = BonkerSpriteArt.spriteHeight(for: bonkerId)
+        return max(28, tileSize * 1.18 * role * CGFloat(visualScale) * depth)
     }
 
     static func deploySize(formationSize: CGFloat, tileSize: CGFloat, depth: CGFloat, visualScale: Double) -> CGFloat {
-        max(40, tileSize * (formationSize / 42) * 1.15 * depth * CGFloat(visualScale))
+        max(26, tileSize * (formationSize / 52) * 1.05 * depth * CGFloat(visualScale))
     }
 }

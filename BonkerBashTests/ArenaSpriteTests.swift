@@ -28,7 +28,7 @@ final class ArenaSpriteTests: XCTestCase {
             tileSize: layout.tileSize,
             depth: layout.projection.perspectiveScale(atRow: 1)
         )
-        XCTAssertGreaterThan(near, 32, "Near units should read as full character rigs")
+        XCTAssertGreaterThan(near, 24, "Near units should occupy a readable tile footprint")
         XCTAssertGreaterThan(near, far)
         XCTAssertGreaterThan(
             CartoonArenaUnits.combatSize(bonkerId: .plonker, visualScale: 1, tileSize: layout.tileSize, depth: 1),

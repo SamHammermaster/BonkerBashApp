@@ -30,6 +30,7 @@ final class PlayNowFlow: ObservableObject {
     @Published private(set) var versusKicker = "ROUND 1"
     @Published private(set) var summaryIsStub = false
     @Published private(set) var selectedEscalationSquadId: String?
+    @Published private(set) var highlightedOfferId: String?
     @Published private(set) var placingOfferId: String?
     @Published var placingOrder: TroopOrderId = .neutral
     @Published private(set) var placingDeployZone: GridCoord?
@@ -109,7 +110,12 @@ final class PlayNowFlow: ObservableObject {
                 let name = BonkerRoster.definition(for: squad.bonkerId).name
                 return "Dragging redraws \(name) ×\(squad.unitCount)'s arrow for free."
             }
-            return "Map stays live. Paths stay visible between rounds."
+            if let offer = highlightedOffer {
+                return offer.kind == .newTroop
+                    ? "Tap again to place \(BonkerRoster.definition(for: offer.bonkerId).name)."
+                    : "Highlighted spots show the change. Tap the card again to confirm."
+            }
+            return "Tap a card to preview it. Tap again to confirm."
         }
     }
 
@@ -154,7 +160,15 @@ final class PlayNowFlow: ObservableObject {
         if let selectedEscalationSquadId {
             return [selectedEscalationSquadId]
         }
+        if let offer = highlightedOffer, offer.kind != .newTroop, let match {
+            return Set(match.squads.filter { $0.side == .blue && $0.bonkerId == offer.bonkerId }.map(\.id))
+        }
         return []
+    }
+
+    var highlightedOffer: ChaosOffer? {
+        guard let highlightedOfferId else { return nil }
+        return match?.blueOffers.first(where: { $0.id == highlightedOfferId })
     }
 
     private var placingDraftPreview: DeployedSquad? {
@@ -304,6 +318,29 @@ final class PlayNowFlow: ObservableObject {
 
     func chooseEscalationOffer(_ offer: ChaosOffer) {
         selectedEscalationSquadId = nil
+        if highlightedOfferId != offer.id {
+            highlightedOfferId = offer.id
+            bumpEscalation()
+            return
+        }
+        highlightedOfferId = nil
+        if offer.kind == .newTroop {
+            placingOfferId = offer.id
+            placingOrder = TroopOrders.defaultOrder(for: offer.bonkerId)
+            placingDeployZone = nil
+            placingPath = []
+            escalationLiveStroke = []
+            bumpEscalation()
+            return
+        }
+        commitEscalationPick(
+            EscalationDraftSelection(offerId: offer.id, order: nil, deployZone: nil, rawPath: nil)
+        )
+    }
+
+    func confirmHighlightedOffer() {
+        guard let offer = highlightedOffer else { return }
+        highlightedOfferId = nil
         if offer.kind == .newTroop {
             placingOfferId = offer.id
             placingOrder = TroopOrders.defaultOrder(for: offer.bonkerId)
@@ -521,6 +558,10 @@ final class PlayNowFlow: ObservableObject {
             guard let zone = board.availableBlueZones.first else {
                 throw EngineError.invalidMatch("No Blue deploy zone left")
             }
+            guard let bonker = board.deployHand.first ?? board.remainingBlueBonkers.first else {
+                throw EngineError.invalidMatch("No Blue Bonker left to deploy")
+            }
+            board.selectBonker(bonker)
             board.tapDeployZone(zone)
             if !board.confirmDraft() {
                 throw EngineError.invalidMatch("Blue deploy confirm failed")
@@ -663,7 +704,6 @@ final class PlayNowFlow: ObservableObject {
             safety += 1
         }
         combatRevision += 1
-        objectWillChange.send()
         if sim.outcome != nil {
             finishCombatIfNeeded()
         }
@@ -728,6 +768,7 @@ final class PlayNowFlow: ObservableObject {
             match = try MatchFsm.commitBlueEscalationPick(match, selection: selection)
             self.match = match
             placingOfferId = nil
+            highlightedOfferId = nil
             placingDeployZone = nil
             placingPath = []
             escalationLiveStroke = []
@@ -743,6 +784,7 @@ final class PlayNowFlow: ObservableObject {
 
     private func resetEscalationUi() {
         selectedEscalationSquadId = nil
+        highlightedOfferId = nil
         placingOfferId = nil
         placingDeployZone = nil
         placingPath = []

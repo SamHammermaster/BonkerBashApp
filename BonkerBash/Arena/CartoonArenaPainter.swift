@@ -3,7 +3,7 @@ import UIKit
 
 /// Draws the web `CartoonArenaView` stone island with SwiftUI Canvas.
 enum CartoonArenaPainter {
-    static let wallElev: Double = 1.65
+    static let wallElev: Double = 2.18
     static let rimElev: Double = 0.44
     static let rim: Double = 0.46
 
@@ -25,7 +25,8 @@ enum CartoonArenaPainter {
         customBlue: [GridCoord],
         customRed: [GridCoord],
         stampTiles: [GridCoord],
-        hideUnits: Bool
+        hideUnits: Bool,
+        fogRedHalf: Bool = false
     ) {
         var ctx = context
         drawSky(ctx: &ctx, size: size)
@@ -36,8 +37,6 @@ enum CartoonArenaPainter {
         drawCustomZones(ctx: &ctx, projection: projection, zones: customRed, side: .red)
         drawStampTiles(ctx: &ctx, projection: projection, tiles: stampTiles)
         drawOpenZones(ctx: &ctx, projection: projection, zones: openZones)
-        drawWallShadows(ctx: &ctx, projection: projection, arena: arena)
-        drawWalls(ctx: &ctx, projection: projection, arena: arena, squads: squads)
         for item in squads where item.showPath {
             drawPath(ctx: &ctx, projection: projection, squad: item.squad, opacity: item.pathOpacity, draft: item.isDraft)
         }
@@ -47,6 +46,20 @@ enum CartoonArenaPainter {
             }
         }
         drawSeam(ctx: &ctx, projection: projection, arena: arena)
+        if fogRedHalf {
+            drawRedFog(ctx: &ctx, projection: projection, arena: arena)
+        }
+    }
+
+    static func drawWallLayer(
+        context: GraphicsContext,
+        projection: ArenaProjection,
+        arena: StitchedArena,
+        squads: [SquadDraw]
+    ) {
+        var ctx = context
+        drawWallShadows(ctx: &ctx, projection: projection, arena: arena)
+        drawWalls(ctx: &ctx, projection: projection, arena: arena, squads: squads)
     }
 
     private static func drawSky(ctx: inout GraphicsContext, size: CGSize) {
@@ -381,6 +394,25 @@ enum CartoonArenaPainter {
             with: .color(ring),
             lineWidth: 2.4
         )
+    }
+
+    private static func drawRedFog(ctx: inout GraphicsContext, projection: ArenaProjection, arena: StitchedArena) {
+        let tl = pt(projection, 0, 0, 0.2)
+        let tr = pt(projection, Double(arena.width), 0, 0.2)
+        let br = pt(projection, Double(arena.width), Double(arena.seamSplitRow), 0.2)
+        let bl = pt(projection, 0, Double(arena.seamSplitRow), 0.2)
+        fillPoly(
+            ctx: &ctx,
+            points: [tl, tr, br, bl],
+            fill: UIColor(red: 18 / 255, green: 28 / 255, blue: 48 / 255, alpha: 0.58),
+            stroke: ArenaPalette.ink.withAlphaComponent(0.35),
+            line: 1.6
+        )
+        let mid = pt(projection, Double(arena.width) * 0.5, Double(arena.seamSplitRow) * 0.48, 0.4)
+        let label = Text("RIVAL SIDE HIDDEN")
+            .font(.bbDisplay(11))
+            .foregroundColor(.white)
+        ctx.draw(label, at: mid, anchor: .center)
     }
 
     private static func drawSeam(ctx: inout GraphicsContext, projection: ArenaProjection, arena: StitchedArena) {

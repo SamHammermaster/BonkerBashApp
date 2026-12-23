@@ -33,20 +33,20 @@ nonisolated struct ArenaProjection: Equatable, Sendable {
 
         // Match web `createProjection` (topScale 0.85). Portrait canvases keep the
         // same math, then scale the board so the 9×16 stitch fills the arena band.
-        let maxBaseWidth = viewWidth * (compact ? 0.92 : 0.86)
-        let idealTileW = (viewHeight * (compact ? 0.52 : 0.5)) / CGFloat(rows)
-        let desiredWidth = (CGFloat(columns) + 1.2) * idealTileW * (compact ? 1.26 : 1.2)
+        let maxBaseWidth = viewWidth * (compact ? 0.98 : 0.90)
+        let idealTileW = (viewHeight * (compact ? 0.58 : 0.54)) / CGFloat(rows)
+        let desiredWidth = (CGFloat(columns) + 1.05) * idealTileW * (compact ? 1.34 : 1.24)
         let baseWidth = min(
             maxBaseWidth,
-            max(viewWidth * (compact ? 0.78 : 0.62), desiredWidth)
+            max(viewWidth * (compact ? 0.90 : 0.70), desiredWidth)
         )
 
         let boardHeight = min(
-            viewHeight * (compact ? 0.74 : 0.54),
-            (baseWidth / CGFloat(max(columns, 6))) * CGFloat(rows) * (compact ? 0.86 : 0.74)
+            viewHeight * (compact ? 0.86 : 0.62),
+            (baseWidth / CGFloat(max(columns, 6))) * CGFloat(rows) * (compact ? 0.94 : 0.80)
         )
-        let boardTop = (viewHeight - boardHeight) * (compact ? 0.16 : 0.35)
-        let elevUnit = min(compact ? 16 : 24, (baseWidth / (CGFloat(columns) + 1.1)) * 0.39)
+        let boardTop = (viewHeight - boardHeight) * (compact ? 0.10 : 0.28)
+        let elevUnit = min(compact ? 20 : 26, (baseWidth / (CGFloat(columns) + 1.1)) * 0.46)
 
         return ArenaProjection(
             totalCols: columns,

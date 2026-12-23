@@ -6,15 +6,27 @@ final class ArenaBoardModelTests: XCTestCase {
     func testTapPlaceShowsDefaultPath() {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = try! XCTUnwrap(board.availableBlueZones.first)
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         let preview = try! XCTUnwrap(board.draftPreview)
         XCTAssertGreaterThanOrEqual(preview.routedPath.count, 2)
         XCTAssertEqual(preview.deployZone, zone)
     }
 
+    func testTapWithoutCardDoesNotPreview() {
+        let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
+        let zone = try! XCTUnwrap(board.availableBlueZones.first)
+        XCTAssertEqual(board.deployHand.count, 3)
+        XCTAssertNil(board.selectedBonkerId)
+        board.tapDeployZone(zone)
+        XCTAssertNil(board.draftPreview)
+        XCTAssertNil(board.draftZone)
+    }
+
     func testDragBendKeepsDrawablePath() {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = try! XCTUnwrap(board.availableBlueZones.first)
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         let start = PathSmoothing.tileCenter(zone)
         board.beginPathDrag(at: start)
@@ -29,6 +41,7 @@ final class ArenaBoardModelTests: XCTestCase {
     func testSceneDragCoordinatesKeepForwardPath() {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = try! XCTUnwrap(board.availableBlueZones.first(where: { $0.col == 4 }) ?? board.availableBlueZones.first)
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         let layout = ArenaLayout.fitting(sceneSize: CGSize(width: 402, height: 874))
         let start = layout.tileCenter(zone)
@@ -47,6 +60,7 @@ final class ArenaBoardModelTests: XCTestCase {
     func testBackwardJitterDoesNotCollapseDraggedPath() {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = GridCoord(col: 4, row: 11)
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         board.beginPathDrag(at: ArenaPoint(col: 4.5, row: 12.1))
         board.continuePathDrag(at: ArenaPoint(col: 4.4, row: 10.6))
@@ -63,6 +77,7 @@ final class ArenaBoardModelTests: XCTestCase {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = GridCoord(col: 4, row: 11)
         XCTAssertTrue(board.availableBlueZones.contains(where: { $0.col == 4 && $0.row == 11 }))
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         board.beginPathDrag(at: ArenaPoint(col: 4.5, row: 11.5))
         board.continuePathDrag(at: ArenaPoint(col: 3.8, row: 10.4))
@@ -77,6 +92,7 @@ final class ArenaBoardModelTests: XCTestCase {
     func testConfirmRevealsEnemyPath() {
         let board = ArenaBoardModel(matchSeed: "vertical-arena-demo")
         let zone = try! XCTUnwrap(board.availableBlueZones.first)
+        board.selectBonker(try! XCTUnwrap(board.deployHand.first))
         board.tapDeployZone(zone)
         XCTAssertTrue(board.confirmDraft())
         let red = board.deployment.deployedSquads.first(where: { $0.side == .red })

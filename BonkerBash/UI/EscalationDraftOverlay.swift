@@ -23,6 +23,14 @@ struct EscalationDraftOverlay: View {
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
+        .background(
+            LinearGradient(
+                colors: [Color.clear, Color.bbNavyDeep.opacity(0.18), Color.bbNavyDeep.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("escalationDraftOverlay")
     }
@@ -192,7 +200,9 @@ struct EscalationDraftOverlay: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityIdentifier("escalationComebackBanner")
             }
-            Text("Tap a card. Upgrades and doubles hit every matching spot. Tap a Blue squad to tweak path or stance for free.")
+            Text(flow.highlightedOffer == nil
+                 ? "Tap a card to preview. Tap again to confirm. The arena stays live underneath."
+                 : "Previewing. Tap the same card again, or CONFIRM.")
                 .font(.bbUI(11, weight: .medium))
                 .foregroundStyle(Color.bbTextSoft)
 
@@ -200,6 +210,22 @@ struct EscalationDraftOverlay: View {
                 ForEach(flow.match?.blueOffers ?? [], id: \.id) { offer in
                     offerCard(offer)
                 }
+            }
+
+            if flow.highlightedOffer != nil {
+                Button {
+                    flow.confirmHighlightedOffer()
+                } label: {
+                    Text("CONFIRM CARD")
+                        .font(.bbDisplay(14))
+                        .foregroundStyle(Color.bbEspressoInk)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                        .background(Color.bbGold)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("escalationConfirmOfferButton")
             }
         }
         .padding(12)
@@ -223,6 +249,7 @@ struct EscalationDraftOverlay: View {
 
     private func offerCard(_ offer: ChaosOffer) -> some View {
         let bonker = BonkerRoster.definition(for: offer.bonkerId)
+        let highlighted = flow.highlightedOfferId == offer.id
         return Button {
             flow.chooseEscalationOffer(offer)
         } label: {
@@ -275,23 +302,25 @@ struct EscalationDraftOverlay: View {
                     .foregroundStyle(Color.bbGoldHi)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                Text(offer.kind == .newTroop ? "PLACE →" : "1-CLICK")
+                Text(highlighted ? "TAP AGAIN" : (offer.kind == .newTroop ? "PREVIEW" : "PREVIEW"))
                     .font(.bbDisplay(10))
                     .foregroundStyle(Color.bbGoldHi)
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 196, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 168, alignment: .top)
             .background(cardFill(for: offer.kind))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(cardStroke(for: offer.kind), lineWidth: 3)
+                    .stroke(highlighted ? Color.bbGoldHi : cardStroke(for: offer.kind), lineWidth: highlighted ? 4 : 3)
             )
             .shadow(color: Color.bbEspressoInk.opacity(0.45), radius: 0, y: 5)
+            .scaleEffect(highlighted ? 1.04 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("escalationOffer-\(offer.kind.rawValue)-\(offer.bonkerId.rawValue)")
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
     }
 
     private var placePanel: some View {

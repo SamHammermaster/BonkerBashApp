@@ -18,6 +18,8 @@ final class EscalationFlowTests: XCTestCase {
         let offer = try XCTUnwrap(flow.match?.blueOffers.first(where: { $0.kind != .newTroop }) ?? flow.match?.blueOffers.first)
         if offer.kind == .newTroop {
             flow.chooseEscalationOffer(offer)
+            XCTAssertEqual(flow.highlightedOfferId, offer.id)
+            flow.chooseEscalationOffer(offer)
             XCTAssertEqual(flow.escalationStageMode, .placeNewTroop)
             let zone = try XCTUnwrap(
                 Escalation.allDeployZones(
@@ -31,6 +33,8 @@ final class EscalationFlowTests: XCTestCase {
         } else {
             let before = flow.match?.squads.filter { $0.side == .blue && $0.bonkerId == offer.bonkerId } ?? []
             flow.chooseEscalationOffer(offer)
+            XCTAssertEqual(flow.highlightedOfferId, offer.id)
+            flow.confirmHighlightedOffer()
             let after = flow.match?.squads.filter { $0.side == .blue && $0.bonkerId == offer.bonkerId } ?? []
             if offer.kind == .upgradeTroop {
                 XCTAssertTrue(after.allSatisfy { $0.tier > (before.first?.tier ?? .one) || $0.tier == .three })

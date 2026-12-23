@@ -8,39 +8,47 @@ struct MapDraftSheet: View {
         ZStack {
             StorybookMatchBackdrop()
 
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 HStack {
                     Button("HOME", action: onBackHome)
                         .buttonStyle(MatchChromeButtonStyle())
                     Spacer()
                     Text("1 OF 3")
                         .font(.bbDisplay(13))
-                        .foregroundStyle(Color.bbGoldHi)
+                        .foregroundStyle(Color.bbEspressoInk)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 32)
+                        .background(Color.bbGold)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
                 }
 
                 Text("PICK YOUR ARENA")
-                    .font(.bbDisplay(22))
-                    .foregroundStyle(Color.bbText)
+                    .font(.bbDisplay(24))
+                    .foregroundStyle(Color.bbEspressoInk)
+                    .shadow(color: .white.opacity(0.55), radius: 0, y: 1)
 
                 if flow.blueHalfOptions.indices.contains(flow.previewBlueIndex) {
                     let half = flow.blueHalfOptions[flow.previewBlueIndex]
                     VStack(spacing: 6) {
                         Text(half.displayName.uppercased())
-                            .font(.bbDisplay(16))
-                            .foregroundStyle(Color.bbText)
+                            .font(.bbDisplay(18))
+                            .foregroundStyle(Color.bbGoldHi)
                         Text("\(MapConstants.halfOpennessLabels[half.openness] ?? half.openness.rawValue)  ·  \(half.tagline)")
-                            .font(.bbUI(12, weight: .medium))
-                            .foregroundStyle(Color.bbTextMuted)
+                            .font(.bbUI(12, weight: .semibold))
+                            .foregroundStyle(Color.bbText)
                             .multilineTextAlignment(.center)
-                        HalfMapPreview(half: half)
-                            .frame(maxHeight: 220)
+                        CartoonArenaPreview(arena: MapDraft.previewArena(blueHalf: half), fogRedHalf: true)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 280)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    .padding(12)
-                    .background(Color.bbSlateCard)
-                    .clipShape(RoundedRectangle(cornerRadius: BBMetrics.cardRadius, style: .continuous))
+                    .padding(10)
+                    .background(Color.bbNavyDeep.opacity(0.88))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: BBMetrics.cardRadius, style: .continuous)
-                            .stroke(Color.bbEspressoInk, lineWidth: 2)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(Color.bbGold, lineWidth: 3)
                     )
                 }
 
@@ -62,12 +70,12 @@ struct MapDraftSheet: View {
                             }
                             .foregroundStyle(flow.previewBlueIndex == index ? Color.bbEspressoInk : Color.bbText)
                             .padding(8)
-                            .frame(maxWidth: .infinity, minHeight: 88)
+                            .frame(maxWidth: .infinity, minHeight: 84)
                             .background(flow.previewBlueIndex == index ? Color.bbGold : Color.bbNavyDeep)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.bbEspressoInk, lineWidth: 2)
+                                    .stroke(flow.previewBlueIndex == index ? Color.bbEspressoInk : Color.bbGold.opacity(0.45), lineWidth: 2)
                             )
                         }
                         .buttonStyle(.plain)
@@ -75,9 +83,9 @@ struct MapDraftSheet: View {
                     }
                 }
 
-                Text("Opponent side stays hidden until lock-in.")
-                    .font(.bbUI(12, weight: .medium))
-                    .foregroundStyle(Color.bbTextMuted)
+                Text("Your half is live. Rival side stays hidden until lock-in.")
+                    .font(.bbUI(12, weight: .semibold))
+                    .foregroundStyle(Color.bbEspressoInk)
 
                 Spacer(minLength: 4)
 
@@ -86,60 +94,19 @@ struct MapDraftSheet: View {
                     flow.lockArena()
                 } label: {
                     Text("LOCK IN ARENA")
-                        .font(.bbDisplay(18))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: BBMetrics.minTouch + 8)
-                        .background(
-                            LinearGradient(colors: [.bbGoldHi, .bbGold, .bbGoldDeep], startPoint: .top, endPoint: .bottom)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: BBMetrics.controlRadius, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: BBMetrics.controlRadius, style: .continuous)
-                                .stroke(Color.bbEspressoInk, lineWidth: 2.5)
-                        )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(
+                    ChunkyButtonStyle(
+                        fillHi: .bbGoldHi,
+                        fill: .bbGold,
+                        fillDeep: .bbGoldDeep,
+                        lip: .bbGoldLip,
+                        foreground: Color.white
+                    )
+                )
                 .accessibilityIdentifier("lockArenaButton")
             }
             .padding(BBMetrics.screenPadding)
         }
-    }
-}
-
-struct HalfMapPreview: View {
-    let half: MapHalf
-
-    var body: some View {
-        Canvas { context, size in
-            let cols = max(1, half.width)
-            let rows = max(1, half.height)
-            let tile = min(size.width / CGFloat(cols), size.height / CGFloat(rows))
-            let originX = (size.width - tile * CGFloat(cols)) / 2
-            let originY = (size.height - tile * CGFloat(rows)) / 2
-            for row in 0..<rows {
-                for col in 0..<cols {
-                    let cell = half.cells[row][col]
-                    let rect = CGRect(
-                        x: originX + CGFloat(col) * tile,
-                        y: originY + CGFloat(row) * tile,
-                        width: tile - 0.6,
-                        height: tile - 0.6
-                    )
-                    let color: Color
-                    if cell.kind == .wall || !cell.walkable {
-                        color = Color.bbEspressoInkSoft
-                    } else if cell.isDeployZone {
-                        color = Color.bbGold
-                    } else if cell.isConnectorGate {
-                        color = Color.bbBlueHi
-                    } else {
-                        color = half.side == .blue ? Color.bbBlue.opacity(0.55) : Color.bbRed.opacity(0.55)
-                    }
-                    context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
-                }
-            }
-        }
-        .accessibilityLabel("\(half.displayName) preview")
     }
 }
