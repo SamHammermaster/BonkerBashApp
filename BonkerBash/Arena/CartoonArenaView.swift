@@ -7,14 +7,25 @@ struct CartoonArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = ArenaLayout.fitting(sceneSize: geo.size)
+            let layout = ArenaLayout.fitting(
+                sceneSize: geo.size,
+                topInset: arenaTopInset,
+                bottomInset: arenaBottomInset
+            )
             ZStack {
                 Canvas { context, size in
-                    paint(context: context, size: size, layout: layout)
+                    paintGround(context: context, size: size, layout: layout)
                 }
                 .accessibilityIdentifier("arenaCartoonView")
 
-                unitLayer(layout: layout, size: geo.size)
+                unitLayer(layout: layout, behindWalls: true)
+
+                Canvas { context, _ in
+                    paintWalls(context: context, layout: layout)
+                }
+                .allowsHitTesting(false)
+
+                unitLayer(layout: layout, behindWalls: false)
 
                 tileHits(layout: layout)
 
@@ -28,10 +39,9 @@ struct CartoonArenaView: View {
                 }
             )
         }
-        .background(Color.bbSkyTop)
     }
 
-    private func paint(context: GraphicsContext, size: CGSize, layout: ArenaLayout) {
+    private func paintGround(context: GraphicsContext, size: CGSize, layout: ArenaLayout) {
         guard let snapshot = arenaSnapshot else { return }
         CartoonArenaPainter.draw(
             context: context,
@@ -43,12 +53,24 @@ struct CartoonArenaView: View {
             customBlue: snapshot.customBlue,
             customRed: snapshot.customRed,
             stampTiles: snapshot.stampTiles,
-            hideUnits: snapshot.hideDeployUnits
+            hideUnits: snapshot.hideDeployUnits,
+            occupancy: snapshot.occupancy
+        )
+    }
+
+    private func paintWalls(context: GraphicsContext, layout: ArenaLayout) {
+        guard let snapshot = arenaSnapshot else { return }
+        CartoonArenaPainter.drawWallLayer(
+            context: context,
+            projection: layout.projection,
+            arena: snapshot.arena,
+            squads: snapshot.squads,
+            fadeOccludingWalls: flow.phase != .combat && flow.phase != .roundResult && flow.phase != .matchSummary
         )
     }
 
     @ViewBuilder
-    private func unitLayer(layout: ArenaLayout, size: CGSize) -> some View {
+    private func unitLayer(layout: ArenaLayout, behindWalls: Bool) -> some View {
         let _ = flow.combatRevision
         let _ = flow.escalationRevision
         if flow.phase == .combat || flow.phase == .roundResult || flow.phase == .matchSummary,
@@ -56,14 +78,20 @@ struct CartoonArenaView: View {
             let units = sim.units.filter { $0.alive || $0.koTimer > 0 }
                 .sorted { interpolated($0).row < interpolated($1).row }
             ForEach(units, id: \.id) { unit in
-                combatUnit(unit, sim: sim, layout: layout)
+                let pos = interpolated(unit)
+                if isBehindWall(col: pos.col, row: pos.row, arena: sim.arena) == behindWalls {
+                    combatUnit(unit, sim: sim, layout: layout)
+                }
             }
         } else if let snapshot = arenaSnapshot, !snapshot.hideDeployUnits {
             ForEach(snapshot.squads, id: \.squad.id) { item in
-                deploySquad(item, layout: layout)
+                let row = Double(item.squad.deployZone.row) + 0.5
+                let col = Double(item.squad.deployZone.col) + 0.5
+                if isBehindWall(col: col, row: row, arena: snapshot.arena) == behindWalls {
+                    deploySquad(item, layout: layout)
+                }
             }
         }
-        let _ = size
     }
 
     private func combatUnit(_ unit: CombatUnit, sim: CombatSimState, layout: ArenaLayout) -> some View {
@@ -86,9 +114,10 @@ struct CartoonArenaView: View {
             hp: unit.hp,
             maxHp: unit.maxHp,
             hitFlash: unit.hitFlashTimer > 0,
-            reducedMotion: reducedMotion
+            reducedMotion: reducedMotion,
+            animateIdle: flow.phase == .combat && !flow.paused
         )
-        .position(x: point.x, y: point.y - size * 0.36)
+        .position(x: point.x, y: point.y - size * 0.42)
         .zIndex(pos.row)
         .allowsHitTesting(false)
     }
@@ -117,10 +146,11 @@ struct CartoonArenaView: View {
                     side: squad.side,
                     facing: facing,
                     size: size,
-                    showGroundRing: false,
-                    reducedMotion: reducedMotion
+                    showGroundRing: true,
+                    reducedMotion: reducedMotion,
+                    animateIdle: false
                 )
-                .position(x: point.x, y: point.y - size * 0.36)
+                .position(x: point.x, y: point.y - size * 0.42)
             }
         }
         .allowsHitTesting(false)
@@ -128,7 +158,7 @@ struct CartoonArenaView: View {
 
     @ViewBuilder
     private func tileHits(layout: ArenaLayout) -> some View {
-        if let board = flow.board, flow.phase == .deploying {
+        if let board = flow.board, flow.phase == .deploying, board.selectedBonkerId != nil {
             ForEach(board.availableBlueZones, id: \.self) { zone in
                 let center = layout.tileCenter(zone)
                 Button {
@@ -149,24 +179,16 @@ struct CartoonArenaView: View {
     private var deployChrome: some View {
         if flow.phase == .deploying, let board = flow.board {
             VStack {
-                Text(deployHint(board))
-                    .font(.bbDisplay(14))
-                    .foregroundStyle(Color.bbEspressoInk)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.bbParchment.opacity(0.92))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("deployHint")
                 Spacer()
-                if board.draftZone != nil, board.isBlueTurn {
-                    Button("CONFIRM") {
+                if board.draftZone != nil, board.isBlueTurn, let selected = board.selectedBonkerId {
+                    let name = BonkerRoster.definition(for: selected).name.uppercased()
+                    Button("DROP \(name)") {
                         confirmDraft(board)
                     }
-                    .font(.bbDisplay(18))
+                    .font(.bbDisplay(16))
                     .foregroundStyle(Color.bbEspressoInk)
-                    .frame(width: 168, height: 48)
+                    .frame(minWidth: 188, minHeight: 48)
+                    .padding(.horizontal, 12)
                     .background(Color.bbGold)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
@@ -174,24 +196,9 @@ struct CartoonArenaView: View {
                             .stroke(Color.bbEspressoInk, lineWidth: 2.4)
                     )
                     .accessibilityIdentifier("confirmDeployButton")
-                    .padding(.bottom, 18)
+                    .padding(.bottom, arenaBottomInset + 18)
                 }
             }
-        }
-    }
-
-    private func deployHint(_ board: ArenaBoardModel) -> String {
-        switch board.playPhase {
-        case .combat:
-            return "COMBAT  ·  PATHS DIMMED"
-        case .deploying:
-            if board.isBlueTurn {
-                let placed = Deployment.squads(for: .blue, state: board.deployment).count + 1
-                return board.draftZone == nil
-                    ? "TAP A RING  ·  SQUAD \(placed) OF 3"
-                    : "DRAG TO BEND PATH"
-            }
-            return "RED DEPLOYING"
         }
     }
 
@@ -281,6 +288,44 @@ struct CartoonArenaView: View {
         )
     }
 
+    private var arenaTopInset: CGFloat {
+        switch flow.phase {
+        case .combat, .roundResult, .matchSummary:
+            return 92
+        case .escalation:
+            return 128
+        default:
+            return 128
+        }
+    }
+
+    private var arenaBottomInset: CGFloat {
+        switch flow.phase {
+        case .deploying:
+            return 188
+        case .escalation:
+            return flow.highlightedOfferId == nil ? 214 : 258
+        default:
+            return 42
+        }
+    }
+
+    private func isBehindWall(col: Double, row: Double, arena: StitchedArena) -> Bool {
+        let tileCol = Int(floor(col))
+        let tileRow = Int(floor(row))
+        // A unit standing immediately north of a wall is occluded by that wall's south face.
+        let maxRow = min(arena.height - 1, tileRow + 1)
+        guard tileRow + 1 <= maxRow else { return false }
+        for r in (tileRow + 1)...maxRow {
+            for c in max(0, tileCol - 1)...min(arena.width - 1, tileCol + 1) {
+                if arena.cells[r][c].kind == .wall {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     private var arenaSnapshot: ArenaSnapshot? {
         if flow.phase == .escalation, let state = flow.escalationViewState {
             var squads = state.squads.map {
@@ -310,7 +355,10 @@ struct CartoonArenaView: View {
                 customBlue: state.customBlueZones,
                 customRed: state.customRedZones,
                 stampTiles: state.candidatePoints.map(\.coord),
-                hideDeployUnits: false
+                hideDeployUnits: false,
+                occupancy: state.squads.map {
+                    (Double($0.deployZone.col) + 0.5, Double($0.deployZone.row) + 0.5, $0.side)
+                }
             )
         }
         guard let board = flow.board else { return nil }
@@ -335,6 +383,17 @@ struct CartoonArenaView: View {
             )
         }
         let combat = flow.phase == .combat || flow.phase == .roundResult || flow.phase == .matchSummary
+        let occupancy: [(col: Double, row: Double, side: ArenaSide)]
+        if combat, let sim = flow.combatSim {
+            occupancy = sim.units.filter(\.alive).map { unit in
+                let pos = interpolated(unit)
+                return (pos.col, pos.row, unit.side)
+            }
+        } else {
+            occupancy = squads.map {
+                (Double($0.squad.deployZone.col) + 0.5, Double($0.squad.deployZone.row) + 0.5, $0.squad.side)
+            }
+        }
         return ArenaSnapshot(
             arena: board.arena,
             squads: squads,
@@ -342,7 +401,8 @@ struct CartoonArenaView: View {
             customBlue: flow.match?.customBlueDeployZones ?? [],
             customRed: flow.match?.customRedDeployZones ?? [],
             stampTiles: [],
-            hideDeployUnits: combat
+            hideDeployUnits: combat,
+            occupancy: occupancy
         )
     }
 }
@@ -355,4 +415,39 @@ private struct ArenaSnapshot {
     var customRed: [GridCoord]
     var stampTiles: [GridCoord]
     var hideDeployUnits: Bool
+    var occupancy: [(col: Double, row: Double, side: ArenaSide)]
+}
+
+/// Static CartoonArena preview used by the arena picker.
+struct CartoonArenaPreview: View {
+    let arena: StitchedArena
+    var fogRedHalf: Bool = true
+
+    var body: some View {
+        GeometryReader { geo in
+            let layout = ArenaLayout.fitting(sceneSize: geo.size)
+            Canvas { context, size in
+                CartoonArenaPainter.draw(
+                    context: context,
+                    size: size,
+                    projection: layout.projection,
+                    arena: arena,
+                    squads: [],
+                    openZones: arena.blueDeployZones,
+                    customBlue: [],
+                    customRed: [],
+                    stampTiles: [],
+                    hideUnits: true,
+                    fogRedHalf: fogRedHalf
+                )
+                CartoonArenaPainter.drawWallLayer(
+                    context: context,
+                    projection: layout.projection,
+                    arena: arena,
+                    squads: []
+                )
+            }
+        }
+        .accessibilityLabel("Arena preview")
+    }
 }

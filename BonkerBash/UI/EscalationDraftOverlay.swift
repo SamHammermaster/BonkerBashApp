@@ -23,6 +23,14 @@ struct EscalationDraftOverlay: View {
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 8)
+        .background(
+            LinearGradient(
+                colors: [Color.clear, Color.bbNavyDeep.opacity(0.18), Color.bbNavyDeep.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("escalationDraftOverlay")
     }
@@ -36,11 +44,19 @@ struct EscalationDraftOverlay: View {
             VStack(spacing: 2) {
                 Text("ROUND \(flow.match?.round ?? 2)/\(MatchFsm.maxRounds)")
                     .font(.bbDisplay(13))
-                    .foregroundStyle(Color.bbGoldHi)
+                    .foregroundStyle(Color.bbEspressoInk)
                 Text(phaseChip)
                     .font(.bbUI(11, weight: .bold))
-                    .foregroundStyle(Color.bbTextSoft)
+                    .foregroundStyle(Color.bbEspressoInkSoft)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.bbParchment.opacity(0.92))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.bbEspressoInk, lineWidth: 1.6)
+            )
             Spacer(minLength: 4)
             Text("BLUE \(flow.match?.blueWins ?? 0)–\(flow.match?.redWins ?? 0) RED")
                 .font(.bbDisplay(11))
@@ -192,17 +208,29 @@ struct EscalationDraftOverlay: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityIdentifier("escalationComebackBanner")
             }
-            Text("Tap a card. Upgrades and doubles hit every matching spot. Tap a Blue squad to tweak path or stance for free.")
-                .font(.bbUI(11, weight: .medium))
-                .foregroundStyle(Color.bbTextSoft)
-
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 6) {
                 ForEach(flow.match?.blueOffers ?? [], id: \.id) { offer in
                     offerCard(offer)
                 }
             }
+
+            if flow.highlightedOffer != nil {
+                Button {
+                    flow.confirmHighlightedOffer()
+                } label: {
+                    Text("CONFIRM CARD")
+                        .font(.bbDisplay(14))
+                        .foregroundStyle(Color.bbEspressoInk)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                        .background(Color.bbGold)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("escalationConfirmOfferButton")
+            }
         }
-        .padding(12)
+        .padding(8)
         .background(panelBackground)
         .accessibilityIdentifier("escalationCardPanel")
     }
@@ -223,75 +251,63 @@ struct EscalationDraftOverlay: View {
 
     private func offerCard(_ offer: ChaosOffer) -> some View {
         let bonker = BonkerRoster.definition(for: offer.bonkerId)
+        let highlighted = flow.highlightedOfferId == offer.id
         return Button {
             flow.chooseEscalationOffer(offer)
         } label: {
-            VStack(spacing: 6) {
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(
-                            RadialGradient(
-                                colors: [Color.white.opacity(0.42), Color.bbNavyDeep.opacity(0.55)],
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 48
-                            )
-                        )
-                        .frame(width: 78, height: 78)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(Color.bbEspressoInk, lineWidth: 2.4)
-                        )
-                    BundleImage.image(named: bonker.name)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 68, height: 68)
-                    Text(crest(for: offer))
-                        .font(.bbDisplay(10))
-                        .foregroundStyle(offer.kind == .upgradeTroop ? Color.bbEspressoInk : .white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(crestFill(for: offer.kind))
-                        .clipShape(Capsule())
-                        .offset(y: 8)
-                }
-                .padding(.bottom, 6)
-
+            VStack(spacing: 3) {
+                BundleImage.image(named: bonker.name)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
+                Text(crest(for: offer))
+                    .font(.bbDisplay(10))
+                    .foregroundStyle(offer.kind == .upgradeTroop ? Color.bbEspressoInk : .white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(crestFill(for: offer.kind))
+                    .clipShape(Capsule())
+                    .fixedSize()
                 Text(badge(for: offer.kind))
-                    .font(.bbDisplay(9))
+                    .font(.bbDisplay(8))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
                     .background(badgeFill(for: offer.kind))
                     .clipShape(Capsule())
-                Text(offer.title.uppercased())
-                    .font(.bbDisplay(12))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(bonker.name.uppercased())
+                    .font(.bbDisplay(11))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(statsLine(for: offer))
-                    .font(.bbUI(10, weight: .bold))
+                    .font(.bbUI(9, weight: .bold))
                     .foregroundStyle(Color.bbGoldHi)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(offer.kind == .newTroop ? "PLACE →" : "1-CLICK")
-                    .font(.bbDisplay(10))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(highlighted ? "TAP AGAIN" : "PREVIEW")
+                    .font(.bbDisplay(9))
                     .foregroundStyle(Color.bbGoldHi)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 196, alignment: .top)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .top)
             .background(cardFill(for: offer.kind))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(cardStroke(for: offer.kind), lineWidth: 3)
+                    .stroke(highlighted ? Color.bbGoldHi : cardStroke(for: offer.kind), lineWidth: highlighted ? 4 : 3)
             )
             .shadow(color: Color.bbEspressoInk.opacity(0.45), radius: 0, y: 5)
+            .scaleEffect(highlighted ? 1.04 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("escalationOffer-\(offer.kind.rawValue)-\(offer.bonkerId.rawValue)")
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
     }
 
     private var placePanel: some View {
@@ -483,7 +499,7 @@ struct EscalationDraftOverlay: View {
             let hp = Int(((to.hpMult / from.hpMult) - 1) * 100)
             let dmg = Int(((to.dmgMult / from.dmgMult) - 1) * 100)
             let spots = offer.affectedSquadCount ?? matching.count
-            return "+\(hp)% HP · +\(dmg)% DMG · \(spots) spot\(spots == 1 ? "" : "s")"
+            return "+\(hp)% HP\n+\(dmg)% DMG\n\(spots) spot\(spots == 1 ? "" : "s")"
         case .doubleTroop:
             let before = offer.totalUnitsBefore ?? matching.reduce(0) { $0 + $1.unitCount }
             let after = offer.totalUnitsAfter ?? before

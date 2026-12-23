@@ -47,9 +47,19 @@ final class BonkerBashUITests: XCTestCase {
         XCTAssertTrue(lockArena.waitForExistence(timeout: 5))
         lockArena.tap()
 
-        let hint = app.staticTexts["TAP A RING  ·  SQUAD 1 OF 3"]
+        let hint = app.staticTexts["PICK A CARD  ·  SQUAD 1 OF 3"]
         XCTAssertTrue(hint.waitForExistence(timeout: 6))
         XCTAssertTrue(app.descendants(matching: .any)["arenaCartoonView"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.descendants(matching: .any)["deployHand"].waitForExistence(timeout: 3))
+        let firstCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "deployCard-")).firstMatch
+        if firstCard.waitForExistence(timeout: 3) {
+            firstCard.tap()
+        } else {
+            let labeled = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "BRAWLER")).firstMatch
+            XCTAssertTrue(labeled.waitForExistence(timeout: 2), "Expected a deploy card")
+            labeled.tap()
+        }
+        XCTAssertTrue(app.staticTexts["TAP A RING  ·  SQUAD 1 OF 3"].waitForExistence(timeout: 3))
         attachScreenshot(named: "web-parity-open", app: app)
 
         let confirm = app.buttons["confirmDeployButton"]
@@ -85,6 +95,11 @@ final class BonkerBashUITests: XCTestCase {
             || app.descendants(matching: .any)["escalationReadyPanel"].exists
             || app.buttons["escalationFightButton"].exists
         XCTAssertTrue(cardVisible)
+        let offer = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "escalationOffer-")).firstMatch
+        if offer.waitForExistence(timeout: 2) {
+            offer.tap()
+            XCTAssertTrue(app.buttons["escalationConfirmOfferButton"].waitForExistence(timeout: 2))
+        }
         attachScreenshot(named: "escalation-draft", app: app)
     }
 

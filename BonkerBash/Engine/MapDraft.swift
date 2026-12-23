@@ -38,6 +38,11 @@ nonisolated enum MapDraft {
         )
     }
 
+    /// Preview stitch: player's half plus a fogged placeholder opponent half.
+    static func previewArena(blueHalf: MapHalf) -> StitchedArena {
+        ArenaStitcher.stitch(blueHalf: blueHalf, redHalf: fogRedHalf(matching: blueHalf))
+    }
+
     static func lockInBlueHalf(_ state: MapDraftState, blueIndex: Int) -> MapDraftState {
         let chosenBlue = state.blueOptions[blueIndex]
         let chosenRed = state.redOptions[state.opponentPickedRedIndex]
@@ -86,5 +91,61 @@ nonisolated enum MapDraft {
             )
         }
         return halves
+    }
+
+    private static func fogRedHalf(matching blue: MapHalf) -> MapHalf {
+        let width = blue.width
+        let height = MapConstants.halfHeight
+        var cells: [[MapCell]] = []
+        for row in 0..<height {
+            var rowCells: [MapCell] = []
+            for col in 0..<width {
+                let gate = row == height - 1 && MapConstants.connectorGateCols.contains(col)
+                rowCells.append(
+                    MapCell(
+                        col: col,
+                        row: row,
+                        kind: .ground,
+                        elevation: 0,
+                        walkable: true,
+                        blocksLos: false,
+                        isConnectorGate: gate,
+                        isDeployZone: false
+                    )
+                )
+            }
+            cells.append(rowCells)
+        }
+        let deployZones = [
+            GridCoord(col: 1, row: 1),
+            GridCoord(col: 4, row: 1),
+            GridCoord(col: 7, row: 1),
+        ]
+        for zone in deployZones {
+            cells[zone.row][zone.col].isDeployZone = true
+        }
+        return MapHalf(
+            id: "fog-red-\(blue.id)",
+            seed: blue.seed,
+            side: .red,
+            openness: .open,
+            archetype: .openCourtyard,
+            displayName: "Hidden Rival",
+            tagline: "Opponent side stays hidden until lock-in.",
+            width: width,
+            height: height,
+            seamRow: height - 1,
+            connectorGateCols: MapConstants.connectorGateCols,
+            deployZones: deployZones,
+            cells: cells,
+            metrics: HalfMapMetrics(
+                totalTiles: width * height,
+                walkableTiles: width * height,
+                wallTiles: 0,
+                walkablePercent: 100,
+                wallPercent: 0,
+                shortestMidlineSteps: 1
+            )
+        )
     }
 }

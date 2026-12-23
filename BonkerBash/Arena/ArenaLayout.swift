@@ -32,12 +32,18 @@ nonisolated struct ArenaLayout: Equatable, Sendable {
         sceneSize: CGSize,
         columns: Int = MapConstants.mapWidth,
         rows: Int = MapConstants.stitchedHeight,
-        topInset: CGFloat = 136,
-        bottomInset: CGFloat = 108,
-        sideInset: CGFloat = 18
+        topInset: CGFloat = 58,
+        bottomInset: CGFloat = 36,
+        sideInset: CGFloat = 8
     ) -> ArenaLayout {
-        _ = (topInset, bottomInset, sideInset)
-        let projection = ArenaProjection.fitting(viewSize: sceneSize, columns: columns, rows: rows)
+        _ = sideInset
+        let projection = ArenaProjection.fitting(
+            viewSize: sceneSize,
+            columns: columns,
+            rows: rows,
+            topInset: topInset,
+            bottomInset: bottomInset
+        )
         return ArenaLayout(projection: projection, columns: columns, rows: rows)
     }
 

@@ -4,44 +4,40 @@ struct HomeView: View {
     @ObservedObject var store: GuestProfileStore
     var onPlay: () -> Void
 
-    @State private var showDeck = false
     @State private var showSettings = false
     @State private var showHowToPlay = false
     @State private var showSparks = false
-    @State private var dossierId: BonkerId?
+    @State private var titleBob = false
 
     private var profile: PlayerProfile { store.profile }
     private var realmProgress: RealmProgress { RealmLadder.progress(for: profile.trophies) }
 
     var body: some View {
         ZStack {
-            StorybookMatchBackdrop()
+            HomeSkyBackdrop()
 
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 topHud
-                titleArt
-                islandHero
+                    .padding(.top, 6)
+
+                Spacer(minLength: 12)
+
+                landingHero
+
+                Spacer(minLength: 16)
+
                 trophyProgress
-                squadStrip
-                Spacer(minLength: 4)
-                battleButton
+                    .padding(.bottom, 18)
+
+                playButton
+                    .padding(.bottom, 10)
+
+                secondaryRow
+                    .padding(.bottom, 8)
             }
             .padding(.horizontal, BBMetrics.screenPadding)
-            .padding(.bottom, 12)
-
-            if let dossierId {
-                DossierPopup(bonkerId: dossierId) {
-                    self.dossierId = nil
-                }
-            }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showDeck) {
-            DeckSheet(store: store, onClose: { showDeck = false }, onInspect: { id in
-                dossierId = id
-            })
-            .presentationDetents([.large])
-        }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(store: store, onClose: { showSettings = false })
         }
@@ -53,6 +49,10 @@ struct HomeView: View {
         }
         .onAppear {
             GameAudio.shared.setStage(.menu)
+            guard !profile.settings.reducedMotion else { return }
+            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                titleBob = true
+            }
         }
     }
 
@@ -63,15 +63,15 @@ struct HomeView: View {
                 showSettings = true
             } label: {
                 HStack(spacing: 8) {
-                    BonkerPortrait(id: avatarBonkerId, size: 52, selected: true)
-                    VStack(alignment: .leading, spacing: 2) {
+                    BonkerPortrait(id: avatarBonkerId, size: 46, selected: true)
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(profile.name)
-                            .font(.bbDisplay(14))
+                            .font(.bbDisplay(13))
                             .foregroundStyle(Color.bbText)
                             .lineLimit(1)
                         Text("Lv. \(profile.level)")
                             .font(.bbUI(11, weight: .semibold))
-                            .foregroundStyle(Color.bbTextSoft)
+                            .foregroundStyle(Color.bbGoldHi)
                     }
                 }
             }
@@ -95,48 +95,52 @@ struct HomeView: View {
             .accessibilityIdentifier("sparksPill")
             .accessibilityLabel("Sparks \(profile.sparks)")
 
-            HomeIconButton(systemName: "questionmark", label: "How to Play") {
-                GameAudio.shared.play(.pop)
-                showHowToPlay = true
-            }
-            .accessibilityIdentifier("infoButton")
-
             HomeIconButton(systemName: "gearshape.fill", label: "Settings") {
                 GameAudio.shared.play(.pop)
                 showSettings = true
             }
             .accessibilityIdentifier("settingsButton")
         }
-        .padding(.top, 4)
     }
 
-    private var titleArt: some View {
-        BundleImage.image(named: "bonkerbashtitle")
-            .resizable()
-            .scaledToFit()
-            .frame(maxHeight: 108)
-            .shadow(color: Color.bbEspressoInk.opacity(0.35), radius: 0, y: 3)
-            .accessibilityLabel("Bonker Bash")
-    }
+    private var landingHero: some View {
+        VStack(spacing: 14) {
+            BundleImage.image(named: "bonkerbashtitle")
+                .resizable()
+                .scaledToFit()
+                .frame(maxHeight: 132)
+                .shadow(color: Color.bbEspressoInk.opacity(0.45), radius: 0, y: 4)
+                .offset(y: titleBob ? -5 : 3)
+                .accessibilityLabel("Bonker Bash")
 
-    private var islandHero: some View {
-        HomeDioramaView(
-            squad: profile.squad.ids,
-            reducedMotion: profile.settings.reducedMotion,
-            onInspect: { dossierId = $0 }
-        )
+            Text("PLACE  ·  PATH  ·  BONK")
+                .font(.bbDisplay(13))
+                .tracking(2.4)
+                .foregroundStyle(Color.bbGoldHi)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+                .background(Color.bbHomePill.opacity(0.88))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
+
+            Text("Draft a squad, lock an arena, and outplay the rival across nine rounds.")
+                .font(.bbUI(15, weight: .medium))
+                .foregroundStyle(Color.bbText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 18)
+        }
     }
 
     private var trophyProgress: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             HStack {
                 Text(realmProgress.current.name.uppercased())
-                    .font(.bbDisplay(11))
+                    .font(.bbDisplay(12))
                     .foregroundStyle(Color.bbText)
                 Spacer()
                 Text("\(profile.trophies) / \(realmProgress.next?.minTrophies ?? profile.trophies)")
                     .font(.bbUI(12, weight: .bold))
-                    .foregroundStyle(Color.bbTextSoft)
+                    .foregroundStyle(Color.bbGoldHi)
                     .monospacedDigit()
             }
             GeometryReader { geo in
@@ -153,42 +157,16 @@ struct HomeView: View {
             }
             .frame(height: 16)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 6)
         .accessibilityIdentifier("trophyProgress")
     }
 
-    private var squadStrip: some View {
-        VStack(spacing: 8) {
-            Text("YOUR SQUAD")
-                .font(.bbDisplay(13))
-                .foregroundStyle(Color.bbText)
-            Button {
-                GameAudio.shared.play(.pop)
-                showDeck = true
-            } label: {
-                HStack(spacing: 12) {
-                    ForEach(profile.squad.ids, id: \.self) { id in
-                        BonkerPortrait(id: id, size: 62)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color.bbHomePanel.opacity(0.88))
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2.5))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("squadStrip")
-            .accessibilityLabel("Your squad, opens deck")
-        }
-    }
-
-    private var battleButton: some View {
+    private var playButton: some View {
         Button(action: onPlay) {
             HStack(spacing: 10) {
                 Image(systemName: "bolt.fill")
-                    .font(.system(size: 20, weight: .black))
-                Text("PLAY NOW!")
+                    .font(.system(size: 22, weight: .black))
+                Text("PLAY NOW")
             }
         }
         .buttonStyle(
@@ -202,6 +180,29 @@ struct HomeView: View {
         )
         .accessibilityIdentifier("playNowButton")
         .accessibilityLabel("Play Now")
+    }
+
+    private var secondaryRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                GameAudio.shared.play(.pop)
+                showHowToPlay = true
+            } label: {
+                Text("HOW TO PLAY")
+                    .font(.bbDisplay(12))
+                    .foregroundStyle(Color.bbText)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: BBMetrics.minTouch)
+                    .background(Color.bbHomePill.opacity(0.9))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.bbEspressoInk, lineWidth: 2)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("infoButton")
+        }
     }
 
     private var avatarBonkerId: BonkerId {

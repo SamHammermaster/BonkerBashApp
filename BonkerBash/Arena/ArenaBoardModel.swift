@@ -13,8 +13,18 @@ nonisolated final class ArenaBoardModel {
     private(set) var draftPath: [ArenaPoint] = []
     private(set) var liveStroke: [ArenaPoint] = []
     private(set) var revealedRedIds: Set<String> = []
-    private(set) var selectedBonkerId: BonkerId
+    private(set) var selectedBonkerId: BonkerId?
     var onChange: (() -> Void)?
+
+    var remainingBlueBonkers: [BonkerId] {
+        let used = Set(Deployment.squads(for: .blue, state: deployment).map(\.bonkerId))
+        return deployment.blueDeck.ids.filter { !used.contains($0) }
+    }
+
+    /// Round 1 always deploys 3 squads, so the hand shows at most three remaining cards.
+    var deployHand: [BonkerId] {
+        Array(remainingBlueBonkers.prefix(3))
+    }
 
     var arena: StitchedArena { deployment.arena }
     var playPhase: ArenaPlayPhase {
@@ -31,7 +41,7 @@ nonisolated final class ArenaBoardModel {
     }
 
     var draftPreview: DeployedSquad? {
-        guard let draftZone else { return nil }
+        guard let draftZone, let selectedBonkerId else { return nil }
         let bonker = BonkerRoster.definition(for: selectedBonkerId)
         let smoothed = PathSmoothing.smoothAndSnapPath(
             arena: arena,
@@ -73,7 +83,7 @@ nonisolated final class ArenaBoardModel {
             matchSeed: matchSeed,
             blueDeck: blueDeck
         )
-        self.selectedBonkerId = Self.nextBlueBonker(in: self.deployment)
+        self.selectedBonkerId = nil
     }
 
     init(matchSeed: String, arena: StitchedArena, blueDeck: SquadTuple, redDeck: SquadTuple? = nil) {
@@ -84,11 +94,17 @@ nonisolated final class ArenaBoardModel {
             blueDeck: blueDeck,
             redDeck: redDeck
         )
-        self.selectedBonkerId = Self.nextBlueBonker(in: self.deployment)
+        self.selectedBonkerId = nil
+    }
+
+    func selectBonker(_ id: BonkerId) {
+        guard isBlueTurn, remainingBlueBonkers.contains(id) else { return }
+        selectedBonkerId = id
+        notify()
     }
 
     func tapDeployZone(_ zone: GridCoord) {
-        guard isBlueTurn else { return }
+        guard isBlueTurn, selectedBonkerId != nil else { return }
         guard availableBlueZones.contains(where: { $0.col == zone.col && $0.row == zone.row }) else { return }
         draftZone = zone
         draftPath = []
@@ -127,13 +143,13 @@ nonisolated final class ArenaBoardModel {
 
     @discardableResult
     func confirmDraft() -> Bool {
-        guard isBlueTurn, let draftZone else { return false }
+        guard isBlueTurn, let draftZone, let bonkerId = selectedBonkerId else { return false }
         let input = DeploySquadInput(
             side: .blue,
-            bonkerId: selectedBonkerId,
+            bonkerId: bonkerId,
             deployZone: draftZone,
             rawPath: draftPath,
-            order: TroopOrders.defaultOrder(for: selectedBonkerId)
+            order: TroopOrders.defaultOrder(for: bonkerId)
         )
         do {
             deployment = try Deployment.commit(deployment, input: input)
@@ -143,7 +159,7 @@ nonisolated final class ArenaBoardModel {
         self.draftZone = nil
         draftPath = []
         liveStroke = []
-        selectedBonkerId = Self.nextBlueBonker(in: deployment)
+        selectedBonkerId = nil
         notify()
         applyOpponentIfNeeded()
         return true
@@ -161,7 +177,7 @@ nonisolated final class ArenaBoardModel {
             if let latest = Deployment.squads(for: .red, state: deployment).last {
                 revealedRedIds.insert(latest.id)
             }
-            selectedBonkerId = Self.nextBlueBonker(in: deployment)
+            selectedBonkerId = nil
             if deployment.phase == .readyForCombat {
                 revealAllRed()
             }
@@ -172,7 +188,7 @@ nonisolated final class ArenaBoardModel {
     }
 
     func pathOpacity(for squad: DeployedSquad, isDraft: Bool) -> CGFloat {
-        if playPhase == .combat { return isDraft ? 0.28 : 0.26 }
+        if playPhase == .combat { return isDraft ? 0.55 : 0.74 }
         if isDraft { return 0.98 }
         return 0.88
     }
@@ -203,10 +219,5 @@ nonisolated final class ArenaBoardModel {
 
     private func notify() {
         onChange?()
-    }
-
-    private static func nextBlueBonker(in state: Round1DeploymentState) -> BonkerId {
-        let used = Set(Deployment.squads(for: .blue, state: state).map(\.bonkerId))
-        return state.blueDeck.ids.first(where: { !used.contains($0) }) ?? state.blueDeck[0]
     }
 }
