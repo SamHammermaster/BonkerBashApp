@@ -179,16 +179,6 @@ struct CartoonArenaView: View {
     private var deployChrome: some View {
         if flow.phase == .deploying, let board = flow.board {
             VStack {
-                Text(deployHint(board))
-                    .font(.bbDisplay(13))
-                    .foregroundStyle(Color.bbEspressoInk)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.bbParchment.opacity(0.94))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
-                    .padding(.top, 62)
-                    .accessibilityIdentifier("deployHint")
                 Spacer()
                 if board.draftZone != nil, board.isBlueTurn, let selected = board.selectedBonkerId {
                     let name = BonkerRoster.definition(for: selected).name.uppercased()
@@ -209,24 +199,6 @@ struct CartoonArenaView: View {
                     .padding(.bottom, arenaBottomInset + 18)
                 }
             }
-        }
-    }
-
-    private func deployHint(_ board: ArenaBoardModel) -> String {
-        switch board.playPhase {
-        case .combat:
-            return "COMBAT  ·  PATHS DIMMED"
-        case .deploying:
-            if board.isBlueTurn {
-                let placed = Deployment.squads(for: .blue, state: board.deployment).count + 1
-                if board.selectedBonkerId == nil {
-                    return "PICK A CARD  ·  SQUAD \(placed) OF 3"
-                }
-                return board.draftZone == nil
-                    ? "TAP A RING  ·  SQUAD \(placed) OF 3"
-                    : "PREVIEW  ·  DRAG TO BEND PATH"
-            }
-            return "RED DEPLOYING"
         }
     }
 
@@ -319,11 +291,11 @@ struct CartoonArenaView: View {
     private var arenaTopInset: CGFloat {
         switch flow.phase {
         case .combat, .roundResult, .matchSummary:
-            return 86
+            return 92
         case .escalation:
-            return 118
+            return 128
         default:
-            return 78
+            return 128
         }
     }
 
@@ -332,7 +304,7 @@ struct CartoonArenaView: View {
         case .deploying:
             return 188
         case .escalation:
-            return 128
+            return flow.highlightedOfferId == nil ? 214 : 258
         default:
             return 42
         }

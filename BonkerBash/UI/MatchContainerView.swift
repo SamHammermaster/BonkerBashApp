@@ -103,14 +103,27 @@ struct MatchContainerView: View {
 
     private var deployingChrome: some View {
         VStack(spacing: 8) {
-            HStack {
+            HStack(alignment: .center, spacing: 8) {
                 Button("HOME") { dismiss() }
                     .buttonStyle(MatchChromeButtonStyle())
                     .accessibilityIdentifier("matchHomeButton")
-                Spacer()
+                Spacer(minLength: 4)
+                if let board = flow.board {
+                    Text(deployHintText(board))
+                        .font(.bbDisplay(12))
+                        .foregroundStyle(Color.bbEspressoInk)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.bbParchment.opacity(0.94))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .accessibilityIdentifier("deployHint")
+                }
             }
-            .padding(.leading, BBMetrics.screenPadding)
-            .safeAreaPadding(.top, 10)
+            .padding(.horizontal, BBMetrics.screenPadding)
+            .safeAreaPadding(.top, 8)
             Spacer()
             if flow.board?.isBlueTurn == true {
                 DeployHandView(flow: flow)
@@ -188,6 +201,24 @@ struct DeployHandView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("deployCard-\(id.rawValue)")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+func deployHintText(_ board: ArenaBoardModel) -> String {
+    switch board.playPhase {
+    case .combat:
+        return "COMBAT  ·  PATHS DIMMED"
+    case .deploying:
+        if board.isBlueTurn {
+            let placed = Deployment.squads(for: .blue, state: board.deployment).count + 1
+            if board.selectedBonkerId == nil {
+                return "PICK A CARD  ·  SQUAD \(placed) OF 3"
+            }
+            return board.draftZone == nil
+                ? "TAP A RING  ·  SQUAD \(placed) OF 3"
+                : "PREVIEW  ·  DRAG TO BEND PATH"
+        }
+        return "RED DEPLOYING"
     }
 }
 
