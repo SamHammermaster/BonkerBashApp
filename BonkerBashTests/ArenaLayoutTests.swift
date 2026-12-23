@@ -8,7 +8,7 @@ final class ArenaLayoutTests: XCTestCase {
         XCTAssertEqual(layout.rows, 16)
         XCTAssertGreaterThan(layout.tileSize, 16)
         XCTAssertGreaterThan(layout.boardSize.width, 200)
-        XCTAssertGreaterThan(layout.boardSize.height, 420)
+        XCTAssertGreaterThan(layout.boardSize.height, 520)
     }
 
     func testRowZeroIsTopOfBoard() {

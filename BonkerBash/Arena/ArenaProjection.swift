@@ -25,28 +25,31 @@ nonisolated struct ArenaProjection: Equatable, Sendable {
     static func fitting(
         viewSize: CGSize,
         columns: Int = MapConstants.mapWidth,
-        rows: Int = MapConstants.stitchedHeight
+        rows: Int = MapConstants.stitchedHeight,
+        topInset: CGFloat = 58,
+        bottomInset: CGFloat = 36
     ) -> ArenaProjection {
         let viewWidth = max(1, viewSize.width)
         let viewHeight = max(1, viewSize.height)
         let compact = viewWidth < 700
+        let usableHeight = max(220, viewHeight - topInset - bottomInset)
 
         // Match web `createProjection` (topScale 0.85). Portrait canvases keep the
         // same math, then scale the board so the 9×16 stitch fills the arena band.
-        let maxBaseWidth = viewWidth * (compact ? 0.98 : 0.90)
-        let idealTileW = (viewHeight * (compact ? 0.58 : 0.54)) / CGFloat(rows)
-        let desiredWidth = (CGFloat(columns) + 1.05) * idealTileW * (compact ? 1.34 : 1.24)
+        let maxBaseWidth = viewWidth * (compact ? 0.995 : 0.92)
+        let idealTileW = (usableHeight * (compact ? 0.62 : 0.56)) / CGFloat(rows)
+        let desiredWidth = (CGFloat(columns) + 0.85) * idealTileW * (compact ? 1.38 : 1.26)
         let baseWidth = min(
             maxBaseWidth,
-            max(viewWidth * (compact ? 0.90 : 0.70), desiredWidth)
+            max(viewWidth * (compact ? 0.94 : 0.72), desiredWidth)
         )
 
         let boardHeight = min(
-            viewHeight * (compact ? 0.86 : 0.62),
-            (baseWidth / CGFloat(max(columns, 6))) * CGFloat(rows) * (compact ? 0.94 : 0.80)
+            usableHeight * 0.94,
+            (baseWidth / CGFloat(max(columns, 6))) * CGFloat(rows) * (compact ? 0.98 : 0.82)
         )
-        let boardTop = (viewHeight - boardHeight) * (compact ? 0.10 : 0.28)
-        let elevUnit = min(compact ? 20 : 26, (baseWidth / (CGFloat(columns) + 1.1)) * 0.46)
+        let boardTop = topInset + max(0, (usableHeight - boardHeight) * 0.18)
+        let elevUnit = min(compact ? 22 : 28, (baseWidth / (CGFloat(columns) + 1.1)) * 0.50)
 
         return ArenaProjection(
             totalCols: columns,

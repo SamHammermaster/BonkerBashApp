@@ -3,7 +3,7 @@ import UIKit
 
 /// Draws the web `CartoonArenaView` stone island with SwiftUI Canvas.
 enum CartoonArenaPainter {
-    static let wallElev: Double = 2.18
+    static let wallElev: Double = 2.55
     static let rimElev: Double = 0.44
     static let rim: Double = 0.46
 
@@ -26,7 +26,8 @@ enum CartoonArenaPainter {
         customRed: [GridCoord],
         stampTiles: [GridCoord],
         hideUnits: Bool,
-        fogRedHalf: Bool = false
+        fogRedHalf: Bool = false,
+        occupancy: [(col: Double, row: Double, side: ArenaSide)] = []
     ) {
         var ctx = context
         drawSky(ctx: &ctx, size: size)
@@ -37,6 +38,7 @@ enum CartoonArenaPainter {
         drawCustomZones(ctx: &ctx, projection: projection, zones: customRed, side: .red)
         drawStampTiles(ctx: &ctx, projection: projection, tiles: stampTiles)
         drawOpenZones(ctx: &ctx, projection: projection, zones: openZones)
+        drawOccupancy(ctx: &ctx, projection: projection, occupancy: occupancy)
         for item in squads where item.showPath {
             drawPath(ctx: &ctx, projection: projection, squad: item.squad, opacity: item.pathOpacity, draft: item.isDraft)
         }
@@ -55,11 +57,17 @@ enum CartoonArenaPainter {
         context: GraphicsContext,
         projection: ArenaProjection,
         arena: StitchedArena,
-        squads: [SquadDraw]
+        squads: [SquadDraw],
+        fadeOccludingWalls: Bool = true
     ) {
         var ctx = context
         drawWallShadows(ctx: &ctx, projection: projection, arena: arena)
-        drawWalls(ctx: &ctx, projection: projection, arena: arena, squads: squads)
+        drawWalls(
+            ctx: &ctx,
+            projection: projection,
+            arena: arena,
+            squads: fadeOccludingWalls ? squads : []
+        )
     }
 
     private static func drawSky(ctx: inout GraphicsContext, size: CGSize) {
@@ -72,10 +80,40 @@ enum CartoonArenaPainter {
             Path(CGRect(origin: .zero, size: size)),
             with: .linearGradient(sky, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
         )
-        ctx.fill(
-            Path(ellipseIn: CGRect(x: size.width * 0.18, y: size.height * 0.90, width: size.width * 0.64, height: 28)),
-            with: .color(Color(red: 26 / 255, green: 74 / 255, blue: 114 / 255, opacity: 0.22))
-        )
+        let clouds: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (0.08, 0.04, 0.28, 0.055),
+            (0.62, 0.03, 0.30, 0.06),
+            (0.22, 0.10, 0.22, 0.045),
+            (0.70, 0.11, 0.24, 0.045),
+        ]
+        for cloud in clouds {
+            let rect = CGRect(
+                x: cloud.0 * size.width,
+                y: cloud.1 * size.height,
+                width: cloud.2 * size.width,
+                height: cloud.3 * size.height
+            )
+            ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.72)))
+        }
+    }
+
+    private static func drawOccupancy(
+        ctx: inout GraphicsContext,
+        projection: ArenaProjection,
+        occupancy: [(col: Double, row: Double, side: ArenaSide)]
+    ) {
+        for mark in occupancy {
+            let tileCol = floor(mark.col)
+            let tileRow = floor(mark.row)
+            let tl = pt(projection, tileCol, tileRow, 0.03)
+            let tr = pt(projection, tileCol + 1, tileRow, 0.03)
+            let br = pt(projection, tileCol + 1, tileRow + 1, 0.03)
+            let bl = pt(projection, tileCol, tileRow + 1, 0.03)
+            let fill = mark.side == .blue
+                ? UIColor(red: 58 / 255, green: 168 / 255, blue: 1, alpha: 0.28)
+                : UIColor(red: 1, green: 82 / 255, blue: 99 / 255, alpha: 0.28)
+            fillPoly(ctx: &ctx, points: [tl, tr, br, bl], fill: fill, stroke: ArenaPalette.ink.withAlphaComponent(0.35), line: 1.2)
+        }
     }
 
     private static func drawSouthCliff(ctx: inout GraphicsContext, projection: ArenaProjection, arena: StitchedArena) {
@@ -354,8 +392,8 @@ enum CartoonArenaPainter {
         }
         let casing = squad.side == .blue ? ArenaPalette.bluePathCasing : ArenaPalette.redPathCasing
         let stroke = draft ? ArenaPalette.draftPath : (squad.side == .blue ? ArenaPalette.bluePath : ArenaPalette.redPath)
-        ctx.stroke(path, with: .color(.arena(casing).opacity(opacity)), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-        ctx.stroke(path, with: .color(.arena(stroke).opacity(opacity)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round, dash: [7, 6]))
+        ctx.stroke(path, with: .color(.arena(casing).opacity(opacity)), style: StrokeStyle(lineWidth: 8.5, lineCap: .round, lineJoin: .round))
+        ctx.stroke(path, with: .color(.arena(stroke).opacity(min(1, opacity + 0.08))), style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round, dash: [8, 5]))
         if let last = points.last, let prev = points.dropLast().last {
             let tip = pt(projection, last.col, last.row, 0.08)
             let before = pt(projection, prev.col, prev.row, 0.08)

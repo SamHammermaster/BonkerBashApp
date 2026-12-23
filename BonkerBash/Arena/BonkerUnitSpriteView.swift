@@ -91,10 +91,10 @@ enum CartoonArenaUnits {
         depth: CGFloat
     ) -> CGFloat {
         let role = BonkerSpriteArt.spriteHeight(for: bonkerId)
-        return max(28, tileSize * 1.18 * role * CGFloat(visualScale) * depth)
+        return max(20, tileSize * 0.86 * role * CGFloat(visualScale) * depth)
     }
 
     static func deploySize(formationSize: CGFloat, tileSize: CGFloat, depth: CGFloat, visualScale: Double) -> CGFloat {
-        max(26, tileSize * (formationSize / 52) * 1.05 * depth * CGFloat(visualScale))
+        max(18, tileSize * (formationSize / 62) * 0.92 * depth * CGFloat(visualScale))
     }
 }

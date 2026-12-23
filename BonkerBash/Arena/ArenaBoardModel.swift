@@ -188,7 +188,7 @@ nonisolated final class ArenaBoardModel {
     }
 
     func pathOpacity(for squad: DeployedSquad, isDraft: Bool) -> CGFloat {
-        if playPhase == .combat { return isDraft ? 0.28 : 0.26 }
+        if playPhase == .combat { return isDraft ? 0.55 : 0.74 }
         if isDraft { return 0.98 }
         return 0.88
     }

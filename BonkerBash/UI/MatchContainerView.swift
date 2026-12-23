@@ -19,9 +19,7 @@ struct MatchContainerView: View {
                     flow: flow,
                     reducedMotion: store.profile.settings.reducedMotion
                 )
-                .padding(.top, arenaTopPad)
-                .padding(.bottom, arenaBottomPad)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea()
             }
 
             overlay
@@ -59,28 +57,6 @@ struct MatchContainerView: View {
         }
         .onDisappear {
             GameAudio.shared.setStage(.menu)
-        }
-    }
-
-    private var arenaTopPad: CGFloat {
-        switch flow.phase {
-        case .combat, .roundResult, .matchSummary:
-            return 78
-        case .deploying, .escalation, .versusHandoff:
-            return 48
-        default:
-            return 0
-        }
-    }
-
-    private var arenaBottomPad: CGFloat {
-        switch flow.phase {
-        case .deploying:
-            return 148
-        case .escalation:
-            return 168
-        default:
-            return 8
         }
     }
 

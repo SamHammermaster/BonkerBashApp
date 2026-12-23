@@ -44,11 +44,19 @@ struct EscalationDraftOverlay: View {
             VStack(spacing: 2) {
                 Text("ROUND \(flow.match?.round ?? 2)/\(MatchFsm.maxRounds)")
                     .font(.bbDisplay(13))
-                    .foregroundStyle(Color.bbGoldHi)
+                    .foregroundStyle(Color.bbEspressoInk)
                 Text(phaseChip)
                     .font(.bbUI(11, weight: .bold))
-                    .foregroundStyle(Color.bbTextSoft)
+                    .foregroundStyle(Color.bbEspressoInkSoft)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.bbParchment.opacity(0.92))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.bbEspressoInk, lineWidth: 1.6)
+            )
             Spacer(minLength: 4)
             Text("BLUE \(flow.match?.blueWins ?? 0)–\(flow.match?.redWins ?? 0) RED")
                 .font(.bbDisplay(11))
@@ -201,12 +209,12 @@ struct EscalationDraftOverlay: View {
                     .accessibilityIdentifier("escalationComebackBanner")
             }
             Text(flow.highlightedOffer == nil
-                 ? "Tap a card to preview. Tap again to confirm. The arena stays live underneath."
+                 ? "Tap a card to preview. Tap again to confirm."
                  : "Previewing. Tap the same card again, or CONFIRM.")
                 .font(.bbUI(11, weight: .medium))
                 .foregroundStyle(Color.bbTextSoft)
 
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 6) {
                 ForEach(flow.match?.blueOffers ?? [], id: \.id) { offer in
                     offerCard(offer)
                 }
@@ -228,7 +236,7 @@ struct EscalationDraftOverlay: View {
                 .accessibilityIdentifier("escalationConfirmOfferButton")
             }
         }
-        .padding(12)
+        .padding(8)
         .background(panelBackground)
         .accessibilityIdentifier("escalationCardPanel")
     }
@@ -253,62 +261,62 @@ struct EscalationDraftOverlay: View {
         return Button {
             flow.chooseEscalationOffer(offer)
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
                 ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(
                             RadialGradient(
                                 colors: [Color.white.opacity(0.42), Color.bbNavyDeep.opacity(0.55)],
                                 center: .center,
                                 startRadius: 4,
-                                endRadius: 48
+                                endRadius: 36
                             )
                         )
-                        .frame(width: 78, height: 78)
+                        .frame(width: 52, height: 52)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(Color.bbEspressoInk, lineWidth: 2.4)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(Color.bbEspressoInk, lineWidth: 2)
                         )
                     BundleImage.image(named: bonker.name)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 68, height: 68)
+                        .frame(width: 46, height: 46)
                     Text(crest(for: offer))
-                        .font(.bbDisplay(10))
+                        .font(.bbDisplay(9))
                         .foregroundStyle(offer.kind == .upgradeTroop ? Color.bbEspressoInk : .white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
                         .background(crestFill(for: offer.kind))
                         .clipShape(Capsule())
-                        .offset(y: 8)
+                        .offset(y: 6)
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, 4)
 
                 Text(badge(for: offer.kind))
-                    .font(.bbDisplay(9))
+                    .font(.bbDisplay(8))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
                     .background(badgeFill(for: offer.kind))
                     .clipShape(Capsule())
                 Text(offer.title.uppercased())
-                    .font(.bbDisplay(12))
+                    .font(.bbDisplay(11))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
                 Text(statsLine(for: offer))
-                    .font(.bbUI(10, weight: .bold))
+                    .font(.bbUI(9, weight: .bold))
                     .foregroundStyle(Color.bbGoldHi)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(highlighted ? "TAP AGAIN" : (offer.kind == .newTroop ? "PREVIEW" : "PREVIEW"))
-                    .font(.bbDisplay(10))
+                    .lineLimit(1)
+                Text(highlighted ? "TAP AGAIN" : "PREVIEW")
+                    .font(.bbDisplay(9))
                     .foregroundStyle(Color.bbGoldHi)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 168, alignment: .top)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 118, alignment: .top)
             .background(cardFill(for: offer.kind))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(

@@ -7,7 +7,11 @@ struct CartoonArenaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = ArenaLayout.fitting(sceneSize: geo.size)
+            let layout = ArenaLayout.fitting(
+                sceneSize: geo.size,
+                topInset: arenaTopInset,
+                bottomInset: arenaBottomInset
+            )
             ZStack {
                 Canvas { context, size in
                     paintGround(context: context, size: size, layout: layout)
@@ -49,7 +53,8 @@ struct CartoonArenaView: View {
             customBlue: snapshot.customBlue,
             customRed: snapshot.customRed,
             stampTiles: snapshot.stampTiles,
-            hideUnits: snapshot.hideDeployUnits
+            hideUnits: snapshot.hideDeployUnits,
+            occupancy: snapshot.occupancy
         )
     }
 
@@ -59,7 +64,8 @@ struct CartoonArenaView: View {
             context: context,
             projection: layout.projection,
             arena: snapshot.arena,
-            squads: snapshot.squads
+            squads: snapshot.squads,
+            fadeOccludingWalls: flow.phase != .combat && flow.phase != .roundResult && flow.phase != .matchSummary
         )
     }
 
@@ -111,7 +117,7 @@ struct CartoonArenaView: View {
             reducedMotion: reducedMotion,
             animateIdle: flow.phase == .combat && !flow.paused
         )
-        .position(x: point.x, y: point.y - size * 0.34)
+        .position(x: point.x, y: point.y - size * 0.42)
         .zIndex(pos.row)
         .allowsHitTesting(false)
     }
@@ -144,7 +150,7 @@ struct CartoonArenaView: View {
                     reducedMotion: reducedMotion,
                     animateIdle: false
                 )
-                .position(x: point.x, y: point.y - size * 0.34)
+                .position(x: point.x, y: point.y - size * 0.42)
             }
         }
         .allowsHitTesting(false)
@@ -181,7 +187,7 @@ struct CartoonArenaView: View {
                     .background(Color.bbParchment.opacity(0.94))
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(Color.bbEspressoInk, lineWidth: 2))
-                    .padding(.top, 8)
+                    .padding(.top, 62)
                     .accessibilityIdentifier("deployHint")
                 Spacer()
                 if board.draftZone != nil, board.isBlueTurn, let selected = board.selectedBonkerId {
@@ -200,7 +206,7 @@ struct CartoonArenaView: View {
                             .stroke(Color.bbEspressoInk, lineWidth: 2.4)
                     )
                     .accessibilityIdentifier("confirmDeployButton")
-                    .padding(.bottom, 118)
+                    .padding(.bottom, arenaBottomInset + 18)
                 }
             }
         }
@@ -310,10 +316,33 @@ struct CartoonArenaView: View {
         )
     }
 
+    private var arenaTopInset: CGFloat {
+        switch flow.phase {
+        case .combat, .roundResult, .matchSummary:
+            return 86
+        case .escalation:
+            return 118
+        default:
+            return 78
+        }
+    }
+
+    private var arenaBottomInset: CGFloat {
+        switch flow.phase {
+        case .deploying:
+            return 188
+        case .escalation:
+            return 128
+        default:
+            return 42
+        }
+    }
+
     private func isBehindWall(col: Double, row: Double, arena: StitchedArena) -> Bool {
         let tileCol = Int(floor(col))
         let tileRow = Int(floor(row))
-        let maxRow = min(arena.height - 1, tileRow + 2)
+        // A unit standing immediately north of a wall is occluded by that wall's south face.
+        let maxRow = min(arena.height - 1, tileRow + 1)
         guard tileRow + 1 <= maxRow else { return false }
         for r in (tileRow + 1)...maxRow {
             for c in max(0, tileCol - 1)...min(arena.width - 1, tileCol + 1) {
@@ -354,7 +383,10 @@ struct CartoonArenaView: View {
                 customBlue: state.customBlueZones,
                 customRed: state.customRedZones,
                 stampTiles: state.candidatePoints.map(\.coord),
-                hideDeployUnits: false
+                hideDeployUnits: false,
+                occupancy: state.squads.map {
+                    (Double($0.deployZone.col) + 0.5, Double($0.deployZone.row) + 0.5, $0.side)
+                }
             )
         }
         guard let board = flow.board else { return nil }
@@ -379,6 +411,17 @@ struct CartoonArenaView: View {
             )
         }
         let combat = flow.phase == .combat || flow.phase == .roundResult || flow.phase == .matchSummary
+        let occupancy: [(col: Double, row: Double, side: ArenaSide)]
+        if combat, let sim = flow.combatSim {
+            occupancy = sim.units.filter(\.alive).map { unit in
+                let pos = interpolated(unit)
+                return (pos.col, pos.row, unit.side)
+            }
+        } else {
+            occupancy = squads.map {
+                (Double($0.squad.deployZone.col) + 0.5, Double($0.squad.deployZone.row) + 0.5, $0.squad.side)
+            }
+        }
         return ArenaSnapshot(
             arena: board.arena,
             squads: squads,
@@ -386,7 +429,8 @@ struct CartoonArenaView: View {
             customBlue: flow.match?.customBlueDeployZones ?? [],
             customRed: flow.match?.customRedDeployZones ?? [],
             stampTiles: [],
-            hideDeployUnits: combat
+            hideDeployUnits: combat,
+            occupancy: occupancy
         )
     }
 }
@@ -399,6 +443,7 @@ private struct ArenaSnapshot {
     var customRed: [GridCoord]
     var stampTiles: [GridCoord]
     var hideDeployUnits: Bool
+    var occupancy: [(col: Double, row: Double, side: ArenaSide)]
 }
 
 /// Static CartoonArena preview used by the arena picker.
